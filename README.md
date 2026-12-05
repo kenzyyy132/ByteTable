@@ -39,9 +39,11 @@ Without `--schema`, `convert` and `validate` use the suggested schema.
 Exit codes: `0` ok, `1` data error (CSV / validation / corrupted file), `2` usage, `3` I/O error.
 
 ## GUI
-Light desktop app (GTK 3) on the same engine as the CLI: neutral surfaces, ink buttons, one cobalt accent, and fixed colours for the three parts of a .btbl file (header violet, schema amber, records teal). Sidebar workflow: **Import CSV** →
-**Schema & validation** → **Convert**, then **Binary reader** and **Hex inspector**. Every number on
-screen comes from the engine or from the real files on disk.
+Dark desktop app (GTK 3) on the same engine as the CLI. The title bar holds the wordmark, the five
+pages in one pill (**Import**, **Schema**, **Convert**, **Reader**, **Hex**) and the demo/open
+buttons. Each page is a grid of tiles: obsidian and graphite surfaces, an electric-lime accent, and
+fixed colours for the three parts of a .btbl file (header lavender, schema peach, records mint).
+Every number on screen comes from the engine or from the real files on disk.
 
 | Import | Schema & validation | Convert |
 |---|---|---|
@@ -74,7 +76,7 @@ bash tests/gui_tour.sh /tmp/tour 1280x800
 ## Demo datasets
 `demo/` holds ready-made files: a valid student CSV, a 10,000-row sales CSV (the binary is
 smaller here), an invalid CSV with 7 errors, a converted `.btbl` and a corrupted `.btbl`. In the
-GUI, use **Load demo dataset** in the sidebar. Schemas, expected results and a step-by-step test of
+GUI, use **Demo** in the title bar. Schemas, expected results and a step-by-step test of
 the whole workflow are in [demo/README.md](demo/README.md).
 
 ## Rules and limits

@@ -16,7 +16,7 @@ Tester: ________  Date: ________  Machine: ________
 | 4 | Shortcut | `Ctrl+1` … `Ctrl+5` | Import, Schema, Convert, Binary reader, Hex inspector pages in order | |
 | 5 | Drag and drop | Drag `demo/sales_large.csv` from the file manager onto the window | Loads: 10,000 records × 8 columns | |
 | 6 | Drag and drop | Drag `demo/students.btbl` onto the window | Opens in the Binary reader: 12 records | |
-| 7 | Demo menu | Sidebar **Load demo dataset** → each of the 5 items | Each opens on the page named in `demo/README.md` | |
+| 7 | Demo menu | Title bar **Demo** → each of the 5 items | Each opens on the page named in `demo/README.md` | |
 | 8 | Workflow | Students demo → Schema page → **Validate** (or `F5`) | "All 12 records are valid" | |
 | 9 | Save dialog | Convert page → **Choose…** → pick a folder and a name → Save | Path appears in the Destination field | |
 | 10 | Workflow | **Convert** (or `Ctrl+Enter`) | Saved message; CSV 672 B, BTBL 717 B, "BTBL is larger" | |
