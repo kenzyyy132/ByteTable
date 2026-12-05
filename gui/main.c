@@ -1,4 +1,4 @@
-/* ByteTable GUI — window shell: title bar, sidebar, page stack, status bar,
+/* ByteTable GUI — window shell: top bar with pill navigation, page stack, status bar,
  * keyboard shortcuts and drag and drop. */
 #include <stdarg.h>
 #include <stdio.h>
@@ -19,7 +19,7 @@ static void on_css_error(GtkCssProvider *p, GtkCssSection *section, GError *erro
 static void load_theme(void)
 {
     /* dark variant for everything GTK draws itself (file dialogs, menus) */
-    g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", FALSE, NULL);
+    g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", TRUE, NULL);
 
     GtkCssProvider *provider = gtk_css_provider_new();
     g_signal_connect(provider, "parsing-error", G_CALLBACK(on_css_error), NULL);
@@ -150,12 +150,12 @@ static void on_nav_clicked(GtkWidget *button, gpointer data)
 static GtkWidget *nav_item(App *app, int page, const char *icon, const char *text, const char *tip)
 {
     GtkWidget *b = gtk_button_new();
-    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
-    gtk_box_pack_start(GTK_BOX(box), ui_icon(icon, 16), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(box), ui_label(text, NULL, 0), TRUE, TRUE, 0);
-    app->nav_state[page] = ui_icon("bt-check-symbolic", 12);
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 7);
+    gtk_box_pack_start(GTK_BOX(box), ui_icon(icon, 15), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), ui_label(text, NULL, 0), FALSE, FALSE, 0);
+    app->nav_state[page] = ui_icon("bt-check-symbolic", 11);
     ui_add_class(app->nav_state[page], "nav-state");
-    gtk_box_pack_end(GTK_BOX(box), app->nav_state[page], FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), app->nav_state[page], FALSE, FALSE, 0);
     gtk_container_add(GTK_CONTAINER(b), box);
     gtk_button_set_relief(GTK_BUTTON(b), GTK_RELIEF_NONE);
     gtk_widget_set_tooltip_text(b, tip);
@@ -166,11 +166,18 @@ static GtkWidget *nav_item(App *app, int page, const char *icon, const char *tex
     return b;
 }
 
-static GtkWidget *build_sidebar(App *app)
+static void on_top_open(GtkWidget *b, gpointer data)
 {
-    GtkWidget *side = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    ui_add_class(side, "sidebar");
-    gtk_widget_set_size_request(side, 200, -1);
+    (void)b;
+    app_open_csv_dialog(data);
+}
+
+/* Top bar (the window title bar): brand on the left, the five pages in one
+ * floating pill in the middle, file actions on the right. */
+static void build_topbar(App *app)
+{
+    GtkHeaderBar *hb = GTK_HEADER_BAR(app->header);
+    ui_add_class(app->header, "topbar");
 
     GtkWidget *brand = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     ui_add_class(brand, "brand");
@@ -179,29 +186,37 @@ static GtkWidget *build_sidebar(App *app)
     if (logo != NULL)
         g_object_unref(logo);
     gtk_box_pack_start(GTK_BOX(brand), logo_img, FALSE, FALSE, 0);
-    GtkWidget *names = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    gtk_widget_set_valign(names, GTK_ALIGN_CENTER);
-    gtk_box_pack_start(GTK_BOX(names), ui_label("ByteTable", "brand-name", 0), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(names), ui_label("CSV to binary tables", "brand-desc", 0), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(brand), names, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(side), brand, FALSE, FALSE, 0);
+    GtkWidget *word = gtk_label_new(NULL);
+    gtk_label_set_markup(GTK_LABEL(word), "byte<b>table</b>");
+    ui_add_class(word, "wordmark");
+    gtk_box_pack_start(GTK_BOX(brand), word, FALSE, FALSE, 0);
+    char tip[96];
+    snprintf(tip, sizeof tip, "ByteTable %s, format BTBL v%d. CSC4041 Project 63", bt_version(), BTBL_VERSION);
+    gtk_widget_set_tooltip_text(brand, tip);
+    gtk_header_bar_pack_start(hb, brand);
 
-    gtk_box_pack_start(GTK_BOX(side), ui_label("Workflow", "nav-group", 0), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(side), nav_item(app, PAGE_IMPORT, "bt-import-symbolic", "Import CSV", "Ctrl+1"), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(side), nav_item(app, PAGE_SCHEMA, "bt-schema-symbolic", "Schema & validation", "Ctrl+2"), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(side), nav_item(app, PAGE_CONVERT, "bt-convert-symbolic", "Convert", "Ctrl+3"), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(side), ui_label("Inspect", "nav-group", 0), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(side), nav_item(app, PAGE_READER, "bt-reader-symbolic", "Binary reader", "Ctrl+4"), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(side), nav_item(app, PAGE_HEX, "bt-hex-symbolic", "Hex inspector", "Ctrl+5"), FALSE, FALSE, 0);
+    GtkWidget *pill = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 2);
+    ui_add_class(pill, "nav-pill");
+    gtk_widget_set_valign(pill, GTK_ALIGN_CENTER);
+    gtk_box_pack_start(GTK_BOX(pill), nav_item(app, PAGE_IMPORT, "bt-import-symbolic", "Import", "Import CSV (Ctrl+1)"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(pill), nav_item(app, PAGE_SCHEMA, "bt-schema-symbolic", "Schema", "Schema and validation (Ctrl+2)"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(pill), nav_item(app, PAGE_CONVERT, "bt-convert-symbolic", "Convert", "Convert to BTBL (Ctrl+3)"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(pill), nav_item(app, PAGE_READER, "bt-reader-symbolic", "Reader", "Binary reader (Ctrl+4)"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(pill), nav_item(app, PAGE_HEX, "bt-hex-symbolic", "Hex", "Hex inspector (Ctrl+5)"), FALSE, FALSE, 0);
+    gtk_header_bar_set_custom_title(hb, pill);
 
+    GtkWidget *tools = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_widget_set_valign(tools, GTK_ALIGN_CENTER);
+    GtkWidget *open = gtk_button_new_from_icon_name("bt-open-symbolic", GTK_ICON_SIZE_BUTTON);
+    ui_add_class(open, "round");
+    gtk_widget_set_tooltip_text(open, "Open a CSV file (Ctrl+O)");
+    g_signal_connect(open, "clicked", G_CALLBACK(on_top_open), app);
     GtkWidget *demo = demo_menu_button_new(app, "demo-button", TRUE);
-    gtk_widget_set_margin_bottom(demo, 14);
-
-    char foot[96];
-    snprintf(foot, sizeof foot, "Version %s, format BTBL v%d\nCSC4041 Project 63", bt_version(), BTBL_VERSION);
-    gtk_box_pack_end(GTK_BOX(side), ui_label(foot, "sidebar-foot", 0), FALSE, FALSE, 0);
-    gtk_box_pack_end(GTK_BOX(side), demo, FALSE, FALSE, 0);
-    return side;
+    gtk_widget_set_valign(demo, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(open, GTK_ALIGN_CENTER);
+    gtk_box_pack_start(GTK_BOX(tools), demo, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(tools), open, FALSE, FALSE, 0);
+    gtk_header_bar_pack_end(hb, tools);
 }
 
 static GtkWidget *build_status_bar(App *app)
@@ -315,20 +330,18 @@ int main(int argc, char *argv[])
     gtk_header_bar_set_title(GTK_HEADER_BAR(app->header), "ByteTable");
     gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(app->header), TRUE);
     gtk_window_set_titlebar(GTK_WINDOW(app->window), app->header);
+    build_topbar(app);
 
     gtk_drag_dest_set(app->window, GTK_DEST_DEFAULT_ALL, NULL, 0, GDK_ACTION_COPY);
     gtk_drag_dest_add_uri_targets(app->window);
     g_signal_connect(app->window, "drag-data-received", G_CALLBACK(on_drop), app);
 
-    GtkWidget *root = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-    gtk_container_add(GTK_CONTAINER(app->window), root);
-    gtk_box_pack_start(GTK_BOX(root), build_sidebar(app), FALSE, FALSE, 0);
-
     GtkWidget *content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    gtk_box_pack_start(GTK_BOX(root), content, TRUE, TRUE, 0);
+    ui_add_class(content, "workspace");
+    gtk_container_add(GTK_CONTAINER(app->window), content);
     app->stack = gtk_stack_new();
     gtk_stack_set_transition_type(GTK_STACK(app->stack), GTK_STACK_TRANSITION_TYPE_CROSSFADE);
-    gtk_stack_set_transition_duration(GTK_STACK(app->stack), 100);
+    gtk_stack_set_transition_duration(GTK_STACK(app->stack), 160);
     gtk_box_pack_start(GTK_BOX(content), app->stack, TRUE, TRUE, 0);
     /* the status bar must exist before pages may report status */
     gtk_box_pack_end(GTK_BOX(content), build_status_bar(app), FALSE, FALSE, 0);

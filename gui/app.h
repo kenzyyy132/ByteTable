@@ -4,7 +4,7 @@
 /* ByteTable GTK 3 GUI. The GUI only displays data and calls the engine in
  * src/ (the same library the CLI uses). No engine logic lives here.
  *
- *   main.c         window shell: sidebar, title bar, status bar, shortcuts
+ *   main.c         window shell: top bar, pill navigation, status bar, shortcuts
  *   ui.c           small reusable widgets (panels, notices, tables, ...)
  *   page_csv.c     Import, Schema & validation, Convert
  *   page_binary.c  Binary reader, Hex inspector
@@ -55,7 +55,7 @@ typedef struct {
     GtkWidget *imp_stack, *imp_name, *imp_path, *imp_size, *imp_size_sub, *imp_rows, *imp_cols,
               *imp_preview, *imp_note, *imp_continue;
     /* schema page */
-    GtkWidget *sch_list, *sch_meta;
+    GtkWidget *sch_list, *sch_meta, *sch_ok_n, *sch_bad_n;
     GtkWidget *sch_combo[BT_MAX_COLUMNS], *sch_check[BT_MAX_COLUMNS], *sch_row[BT_MAX_COLUMNS];
     size_t sch_count;
     GtkWidget *val_verdict, *val_icon, *val_title, *val_text, *val_list, *val_count;
@@ -88,13 +88,13 @@ typedef struct {
 
     /* buttons the automated walkthrough (tour.c) presses */
     GtkWidget *btn_suggest, *btn_validate, *btn_convert;
-    GtkWidget *demo_btn[DEMO_COUNT];   /* items of the sidebar demo menu */
+    GtkWidget *demo_btn[DEMO_COUNT];   /* items of the top-bar demo menu */
 } App;
 
 /* main.c — shell */
 void app_status(App *app, MsgKind kind, const char *fmt, ...) G_GNUC_PRINTF(3, 4);
 void app_show_page(App *app, int page);
-void app_refresh_meta(App *app);          /* status bar facts + sidebar step states */
+void app_refresh_meta(App *app);          /* status bar facts + navigation step states */
 void app_open_path(App *app, const char *path);
 
 /* ui.c — reusable widgets (styling is in resources/theme.css) */
@@ -107,6 +107,8 @@ GtkWidget *ui_button(const char *icon, const char *text, const char *cls, const 
 GtkWidget *ui_page(const char *title, const char *subtitle, GtkWidget *actions, GtkWidget **body);
 GtkWidget *ui_panel(const char *title, GtkWidget **head_extra, GtkWidget **body, gboolean padded);
 GtkWidget *ui_metric(const char *key, GtkWidget **value, GtkWidget **sub);
+GtkWidget *ui_tile(const char *cls, int spacing);
+GtkWidget *ui_bento(void);
 GtkWidget *ui_notice_new(void);
 void ui_notice_set(GtkWidget *notice, MsgKind kind, const char *text);
 GtkWidget *ui_empty_state(const char *icon, const char *title, const char *text, GtkWidget *button);

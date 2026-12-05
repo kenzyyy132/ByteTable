@@ -73,7 +73,7 @@ GtkWidget *demo_menu_button_new(App *app, const char *cls, gboolean remember)
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     gtk_widget_set_halign(box, GTK_ALIGN_CENTER);
     gtk_box_pack_start(GTK_BOX(box), ui_icon("bt-suggest-symbolic", 16), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(box), gtk_label_new("Load demo dataset"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), gtk_label_new(remember ? "Demo" : "Load demo dataset"), FALSE, FALSE, 0);
     gtk_container_add(GTK_CONTAINER(mb), box);
     ui_add_class(mb, cls);
     gtk_widget_set_tooltip_text(mb, "Open a prepared example file from the demo folder");

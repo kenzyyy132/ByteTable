@@ -115,6 +115,26 @@ GtkWidget *ui_panel(const char *title, GtkWidget **head_extra, GtkWidget **body,
     return panel;
 }
 
+/* A bento tile: a rounded surface whose colour comes from cls (theme.css). */
+GtkWidget *ui_tile(const char *cls, int spacing)
+{
+    GtkWidget *t = gtk_box_new(GTK_ORIENTATION_VERTICAL, spacing);
+    ui_add_class(t, "tile");
+    if (cls != NULL)
+        ui_add_class(t, cls);
+    return t;
+}
+
+/* Grid for tiles: equal columns, the same gap everywhere. */
+GtkWidget *ui_bento(void)
+{
+    GtkWidget *g = gtk_grid_new();
+    gtk_grid_set_row_spacing(GTK_GRID(g), 16);
+    gtk_grid_set_column_spacing(GTK_GRID(g), 16);
+    gtk_grid_set_column_homogeneous(GTK_GRID(g), TRUE);
+    return g;
+}
+
 /* Key / big value / small caption, separated from its neighbour by a hairline. */
 GtkWidget *ui_metric(const char *key, GtkWidget **value, GtkWidget **sub)
 {
@@ -262,9 +282,10 @@ static gboolean layout_bar_draw(GtkWidget *w, cairo_t *cr, gpointer data)
     double height = gtk_widget_get_allocated_height(w);
     GdkRGBA c;
 
+    double r = height / 2;
     ui_color(w, "bt_raised", &c);
     gdk_cairo_set_source_rgba(cr, &c);
-    ui_rounded_rect(cr, 0, 0, width, height, 3);
+    ui_rounded_rect(cr, 0, 0, width, height, r);
     cairo_fill(cr);
     if (l->file_size == 0)
         return FALSE; /* no valid BTBL file: empty track */
@@ -273,7 +294,7 @@ static gboolean layout_bar_draw(GtkWidget *w, cairo_t *cr, gpointer data)
     const char *tokens[3] = {"region_header", "region_schema", "region_records"};
     double x = 0;
     cairo_save(cr);
-    ui_rounded_rect(cr, 0, 0, width, height, 3);
+    ui_rounded_rect(cr, 0, 0, width, height, r);
     cairo_clip(cr);
     for (int i = 0; i < 3; i++) {
         double pw = width * (double)parts[i] / (double)l->file_size;
@@ -281,7 +302,7 @@ static gboolean layout_bar_draw(GtkWidget *w, cairo_t *cr, gpointer data)
             pw = 3; /* keep tiny regions visible */
         ui_color(w, tokens[i], &c);
         gdk_cairo_set_source_rgba(cr, &c);
-        cairo_rectangle(cr, x, 0, pw > 1 ? pw - 1 : pw, height); /* 1 px gap between regions */
+        cairo_rectangle(cr, x, 0, pw > 2 ? pw - 2 : pw, height); /* 2 px gap between regions */
         cairo_fill(cr);
         x += pw;
     }

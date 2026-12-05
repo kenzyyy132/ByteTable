@@ -210,15 +210,17 @@ GtkWidget *page_reader_new(App *app)
 
     GtkWidget *content = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
 
-    /* left: what the file says about itself */
-    GtkWidget *lbody;
-    GtkWidget *left = ui_panel("File", NULL, &lbody, TRUE);
-    gtk_widget_set_size_request(left, 270, -1);
-    app->rd_name = ui_label("", "file-name", 0);
+    /* left: what the file says about itself, as a column of tiles */
+    GtkWidget *left = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
+    gtk_widget_set_size_request(left, 300, -1);
+    GtkWidget *lbody = ui_tile("hero-lavender", 6);
+    gtk_box_pack_start(GTK_BOX(left), lbody, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(lbody), ui_label("Binary table", "hero-key", 0), FALSE, FALSE, 0);
+    app->rd_name = ui_label("", "hero-name", 0);
     gtk_label_set_ellipsize(GTK_LABEL(app->rd_name), PANGO_ELLIPSIZE_END);
     gtk_box_pack_start(GTK_BOX(lbody), app->rd_name, FALSE, FALSE, 0);
     app->rd_path = ui_label("", "mono", 0);
-    ui_add_class(app->rd_path, "muted");
+    ui_add_class(app->rd_path, "hero-path");
     gtk_label_set_ellipsize(GTK_LABEL(app->rd_path), PANGO_ELLIPSIZE_MIDDLE);
     gtk_label_set_selectable(GTK_LABEL(app->rd_path), TRUE);
     gtk_box_pack_start(GTK_BOX(lbody), app->rd_path, FALSE, FALSE, 0);
@@ -230,20 +232,26 @@ GtkWidget *page_reader_new(App *app)
     kv_row(grid, 1, "Size", &app->rd_size);
     kv_row(grid, 2, "Records", &app->rd_rows);
     kv_row(grid, 3, "Columns", &app->rd_cols);
+    gtk_widget_set_margin_top(grid, 8);
     gtk_box_pack_start(GTK_BOX(lbody), grid, FALSE, FALSE, 0);
 
-    gtk_box_pack_start(GTK_BOX(lbody), ui_label("Layout", "section-title", 0), FALSE, FALSE, 0);
+    GtkWidget *anat = ui_tile(NULL, 10);
+    gtk_box_pack_start(GTK_BOX(anat), ui_label("File anatomy", "tile-title", 0), FALSE, FALSE, 0);
     app->rd_bar = ui_layout_bar_new(&app->layout);
-    gtk_box_pack_start(GTK_BOX(lbody), app->rd_bar, FALSE, FALSE, 0);
+    gtk_widget_set_size_request(app->rd_bar, -1, 12);
+    gtk_box_pack_start(GTK_BOX(anat), app->rd_bar, FALSE, FALSE, 0);
     app->rd_legend = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
-    gtk_box_pack_start(GTK_BOX(lbody), app->rd_legend, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(anat), app->rd_legend, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(left), anat, FALSE, FALSE, 0);
 
-    gtk_box_pack_start(GTK_BOX(lbody), ui_label("Schema", "section-title", 0), FALSE, FALSE, 0);
+    GtkWidget *sch = ui_tile(NULL, 10);
+    gtk_box_pack_start(GTK_BOX(left), sch, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(sch), ui_label("Schema", "tile-title", 0), FALSE, FALSE, 0);
     GtkWidget *ss = gtk_scrolled_window_new(NULL, NULL);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(ss), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     app->rd_schema = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_container_add(GTK_CONTAINER(ss), app->rd_schema);
-    gtk_box_pack_start(GTK_BOX(lbody), ss, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(sch), ss, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(content), left, FALSE, FALSE, 0);
 
     /* right: the decoded records */
@@ -770,7 +778,7 @@ static gboolean apply_hex_orientation(gpointer data)
     GtkOrientation want = width < 960 ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL;
     if (gtk_orientable_get_orientation(GTK_ORIENTABLE(app->hex_split)) != want) {
         gtk_orientable_set_orientation(GTK_ORIENTABLE(app->hex_split), want);
-        gtk_widget_set_size_request(app->insp_panel, want == GTK_ORIENTATION_HORIZONTAL ? 340 : -1,
+        gtk_widget_set_size_request(app->insp_panel, want == GTK_ORIENTATION_HORIZONTAL ? 320 : -1,
                                     want == GTK_ORIENTATION_HORIZONTAL ? -1 : 300);
     }
     return G_SOURCE_REMOVE;
@@ -841,21 +849,19 @@ GtkWidget *page_hex_new(App *app)
                                        "Other files can be opened too, without layout colors.", open2),
                         "empty");
 
+    GtkWidget *hex_content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
     app->hex_split = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
     g_signal_connect(app->hex_split, "size-allocate", G_CALLBACK(on_hex_size), app);
 
-    /* ---- left: the dump ---- */
-    GtkWidget *dump = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    ui_add_class(dump, "panel");
+    /* ---- top: binary anatomy of the whole file ---- */
+    GtkWidget *strip = ui_tile("tile-anatomy", 10);
     GtkWidget *head = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    ui_add_class(head, "panel-head");
-    app->hex_name = ui_label("", "panel-title", 0);
-    ui_add_class(app->hex_name, "mono");
+    app->hex_name = ui_label("", "anatomy-name", 0);
     gtk_label_set_ellipsize(GTK_LABEL(app->hex_name), PANGO_ELLIPSIZE_MIDDLE);
     gtk_box_pack_start(GTK_BOX(head), app->hex_name, TRUE, TRUE, 0);
     app->hex_note = ui_label("", "panel-meta", 1);
     gtk_box_pack_end(GTK_BOX(head), app->hex_note, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(dump), head, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(strip), head, FALSE, FALSE, 0);
 
     /* the legend wraps onto two lines when the panel is narrow */
     app->hex_legend = gtk_flow_box_new();
@@ -866,12 +872,16 @@ GtkWidget *page_hex_new(App *app)
     gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(app->hex_legend), 5);
     gtk_flow_box_set_min_children_per_line(GTK_FLOW_BOX(app->hex_legend), 3);
     gtk_widget_set_halign(app->hex_legend, GTK_ALIGN_START); /* keep the items together */
-    gtk_box_pack_start(GTK_BOX(dump), app->hex_legend, FALSE, FALSE, 0);
-    GtkWidget *bar_wrap = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    ui_add_class(bar_wrap, "hex-bar-wrap");
     app->hex_bar = ui_layout_bar_new(&app->layout);
-    gtk_box_pack_start(GTK_BOX(bar_wrap), app->hex_bar, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(dump), bar_wrap, FALSE, FALSE, 0);
+    gtk_widget_set_size_request(app->hex_bar, -1, 16);
+    gtk_box_pack_start(GTK_BOX(strip), app->hex_bar, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(strip), app->hex_legend, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(hex_content), strip, FALSE, FALSE, 0);
+
+    /* ---- left: the dump ---- */
+    GtkWidget *dump = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    ui_add_class(dump, "panel");
+    ui_add_class(dump, "hexpanel");
 
     app->hex_view = gtk_text_view_new();
     gtk_text_view_set_editable(GTK_TEXT_VIEW(app->hex_view), FALSE);
@@ -896,7 +906,7 @@ GtkWidget *page_hex_new(App *app)
     /* ---- right: record inspector ---- */
     app->insp_panel = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     ui_add_class(app->insp_panel, "panel");
-    gtk_widget_set_size_request(app->insp_panel, 340, -1);
+    gtk_widget_set_size_request(app->insp_panel, 320, -1);
     GtkWidget *ihead = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     ui_add_class(ihead, "panel-head");
     GtkWidget *it = ui_label("Record inspector", "panel-title", 0);
@@ -943,7 +953,8 @@ GtkWidget *page_hex_new(App *app)
     gtk_box_pack_end(GTK_BOX(app->insp_panel), info, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(app->hex_split), app->insp_panel, FALSE, FALSE, 0);
 
-    gtk_stack_add_named(GTK_STACK(app->hex_stack), app->hex_split, "content");
+    gtk_box_pack_start(GTK_BOX(hex_content), app->hex_split, TRUE, TRUE, 0);
+    gtk_stack_add_named(GTK_STACK(app->hex_stack), hex_content, "content");
     refresh_inspector(app);
     refresh_byte_info(app);
     return page;
