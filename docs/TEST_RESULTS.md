@@ -43,3 +43,30 @@ Command: `BYTETABLE_TOUR=/tmp/tour ./build/bytetable-gui tests/fixtures/students
 Same walkthrough under ASan+UBSan (`build-san/bytetable-gui`, leak detection off because of GTK internals):
 9/9 steps, **no AddressSanitizer or UBSan reports**.
 Not covered by automation (manual test still needed): the file chooser dialogs (Open / Save as), window resizing.
+
+## 2026-12-05 — GUI redesign verification
+Build: `make` 0 warnings (engine, CLI, tests, GUI). `make test`: 173/173 unit, 22/22 integration.
+`make sanitize`: 173/173, 22/22, no ASan/UBSan reports.
+
+Walkthrough (`gui/tour.c`, 11 steps, real buttons, X11 backend) at four window sizes:
+
+| Requested size | Steps | GTK warnings | Window stayed at requested width |
+|---|---|---|---|
+| 1024 × 768 | 11/11 | 0 | yes (hex inspector switches to stacked layout) |
+| 1280 × 800 | 11/11 | 0 | yes |
+| 1536 × 1024 | 11/11 | 0 | yes |
+| 1920 × 1080 | 11/11 | 0 | yes |
+
+Same walkthrough built with ASan + UBSan (leak check off because of GTK internals): 11/11 steps,
+0 sanitizer reports.
+
+Real values seen in the screenshots: students.csv 130 B, 4 records × 4 columns; BTBL 144 B
+(header 12, schema 23, records 109), so the binary is 14 B larger; record 2 starts at 0x3d,
+`66 00 00 00` = 0x00000066 = 102, "Mona", "Giza", `55 00 00 00` = 85; selected byte 0x44 = 0x6f 'o'
+is "Record 2, name (string): text byte 2 of 4"; the CSV opened as a binary shows
+"not a ByteTable file (bad magic bytes)".
+
+Notes:
+- Run the walkthrough with `GDK_BACKEND=x11`. On Wayland, a window covered by other windows gets
+  no frame callbacks, so page switches are not repainted and snapshots go stale.
+- Still manual: file chooser dialogs, drag and drop, keyboard shortcuts (not driven by the tour).

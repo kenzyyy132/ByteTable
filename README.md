@@ -39,14 +39,28 @@ Without `--schema`, `convert` and `validate` use the suggested schema.
 Exit codes: `0` ok, `1` data error (CSV / validation / corrupted file), `2` usage, `3` I/O error.
 
 ## GUI
-Sidebar workflow: **Import CSV** (preview) → **Schema & Validation** (type per column, error list
-with line numbers) → **Convert** (safe save, real on-disk sizes, read-back check) → **Binary Reader**
-(decoded table from the `.btbl` alone) → **Hex Viewer** (colored header/schema/records and a record
-inspector that shows little-endian bytes → values). `./build/bytetable-gui file.csv` opens a file directly.
+Dark desktop app (GTK 3) on the same engine as the CLI. Sidebar workflow: **Import CSV** →
+**Schema & validation** → **Convert**, then **Binary reader** and **Hex inspector**. Every number on
+screen comes from the engine or from the real files on disk.
+
+| Import | Schema & validation | Convert |
+|---|---|---|
+| ![Import](docs/screenshots/2-import.png) | ![Schema](docs/screenshots/3-schema-validation.png) | ![Convert](docs/screenshots/4-convert.png) |
+
+| Binary reader | Hex inspector |
+|---|---|
+| ![Reader](docs/screenshots/5-binary-reader.png) | ![Hex](docs/screenshots/6-hex-inspector.png) |
+
+- Open files with the buttons, `Ctrl+O` (CSV) / `Ctrl+Shift+O` (.btbl), drag and drop, or
+  `./build/bytetable-gui file.csv`. `Ctrl+1..5` switch pages, `F5` validates, `Ctrl+Enter` converts.
+- Hex inspector: click any byte to see which header / schema / record field it encodes.
+- Look and feel: `gui/resources/theme.css` holds every color as a named token (`@bt_accent`,
+  `@region_header`, ...); change a token and all screens follow. Icons and logo are SVGs in
+  `gui/resources/`, compiled into the program (`glib-compile-resources`, see Makefile).
 
 Automated GUI smoke test (presses the real buttons, saves a PNG per step, then exits):
 ```bash
-BYTETABLE_TOUR=/tmp/tour ./build/bytetable-gui tests/fixtures/students.csv
+GDK_BACKEND=x11 BYTETABLE_TOUR=/tmp/tour BYTETABLE_TOUR_SIZE=1280x800 ./build/bytetable-gui tests/fixtures/students.csv
 ```
 
 ## Rules and limits

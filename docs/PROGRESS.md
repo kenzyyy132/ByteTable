@@ -113,3 +113,13 @@ Note: intermediate commits are module snapshots; only the final state is expecte
 - Commits after migration: 6981142 (GUI warnings), de6719c (test results), 9731f80 (GUI walkthrough + polish), 4faf5d1 (GUI results docs), plus this log update.
 - **Not done / waiting on approval:** push to a private GitHub repo; D13–D15 (instructor).
 - **Teammate tasks:** unchanged (see "Remaining tasks" above); the M3 manual GUI checklist now only needs the file dialogs + resizing, M2 Valgrind task can re-run and confirm.
+
+## 2026-12-05 — Premium GUI redesign (local commits, not pushed)
+- Design references read: Anthropic frontend-design skill; UI UX Pro Max and Impeccable READMEs/SKILL.md
+  (principles only, nothing installed: both target web stacks, Impeccable's installer adds a hook).
+- New identity: dark token palette, BTBL region colors (header teal, schema amber, records blue) used
+  consistently in logo, layout bars, size chart, reader and hex dump; original SVG logo + 13 icons.
+- All five screens rebuilt; engine/CLI/tests untouched. Details and results in TEST_RESULTS.md.
+- Commits: f07fac3 design system, 386e4a3 shell, 76021fc CSV pages, 169108b reader + hex,
+  4e62b90 walkthrough, + docs commit with screenshots (docs/screenshots/).
+- Next: manual check of dialogs / drag and drop / shortcuts (M3), push only after approval, D13–D15 pending.
