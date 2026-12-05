@@ -155,6 +155,11 @@ static int cmd_convert(int argc, char *argv[])
     BtTable table;
     BtError err;
     size_t csv_size, out_size;
+    if (bt_same_file(argv[2], argv[3])) {
+        /* writing would replace the CSV with the binary file: refuse */
+        fprintf(stderr, "error: the output file must not be the input CSV\n");
+        return EXIT_USAGE;
+    }
     int rc = csv_to_table(argc, argv, argv[2], &table, &csv_size);
     if (rc != 0)
         return rc; /* nothing was written: an existing output file is untouched */

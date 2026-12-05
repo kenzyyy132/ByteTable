@@ -29,6 +29,11 @@ int bt_write_all(int fd, const uint8_t *data, size_t len);
 int bt_write_file_atomic(const char *path, const uint8_t *data, size_t len,
                          BtError *err);
 
+/* Do a and b name the same existing file (same device and inode, so "a.csv"
+ * and "./a.csv" match)? Returns 1 if yes, 0 if not or if either is missing.
+ * Used to refuse "convert x.csv x.csv", which would replace the input. */
+int bt_same_file(const char *a, const char *b);
+
 /* Size of a file in bytes using stat(). Returns 0 or -1 (err filled). */
 int bt_file_size(const char *path, size_t *out_size, BtError *err);
 

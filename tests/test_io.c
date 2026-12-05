@@ -42,6 +42,16 @@ void test_io(void)
     size_t size = 0;
     CHECK(bt_file_size(path, &size, &err) == 0 && size == 6);
 
+    /* same file: compared by device + inode, not by the path text */
+    char other[600];
+    snprintf(other, sizeof other, "%s/./a.txt", dir);
+    CHECK(bt_same_file(path, other) == 1);
+    snprintf(other, sizeof other, "%s/b.txt", dir);
+    CHECK(write_text(other, "x") == 0);
+    CHECK(bt_same_file(path, other) == 0);
+    CHECK(bt_same_file(path, "/no/such/file") == 0);
+    unlink(other);
+
     /* empty file */
     CHECK(write_text(path, "") == 0);
     CHECK(bt_read_file(path, BT_MAX_FILE_SIZE, &data, &len, &err) == 0 && len == 0);

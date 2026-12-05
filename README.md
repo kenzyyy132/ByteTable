@@ -74,6 +74,10 @@ the whole workflow are in [demo/README.md](demo/README.md).
 - Types: `int32` (optional sign + digits, range checked, empty is an error) and `string` (0–65535 bytes).
 - CSV: commas, quotes with `""` escapes, line breaks inside quotes, LF/CRLF/CR, optional final newline,
   UTF-8 BOM skipped, blank lines skipped. Nothing is silently truncated.
+- Because blank lines are skipped, an empty line in a **one-column** CSV is not a record. To store
+  an empty string there, write `""` (`bytetable read` prints it that way too).
+- `convert` refuses an output path that is the input CSV itself (exit code 2), so the CSV is never
+  replaced by mistake.
 - Limits: input files 64 MiB, 256 columns, names 1–64 bytes, 2,000,000 cells in total.
 - No NULL values, custom delimiters, compression or indexing. The binary file is not always
   smaller than the CSV: it depends on the data (see [docs/BINARY_FORMAT.md](docs/BINARY_FORMAT.md)).

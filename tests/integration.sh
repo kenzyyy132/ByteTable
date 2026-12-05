@@ -85,6 +85,12 @@ if cmp -s "$WORK/big.csv" "$WORK/big_back.csv"; then ok "IT-17 100000-row round 
 first="$("$BIN" hex "$WORK/k.btbl" | head -1)"
 if [ "$first" = "00000000  42 54 42 4c 01 00 03 00  02 00 00 00 01 02 69 64  |BTBL..........id|" ]; then ok "IT-18 hex dump"; else bad "IT-18 hex dump"; echo "$first"; fi
 
+# IT-19 converting a CSV onto itself is refused and the CSV stays unchanged
+cp "$FIX/students.csv" "$WORK/self.csv"
+before="$(cksum < "$WORK/self.csv")"
+expect_exit "IT-19 convert onto its own input refused" 2 "$BIN" convert "$WORK/self.csv" "$WORK/./self.csv" --schema "$SCHEMA"
+if [ "$before" = "$(cksum < "$WORK/self.csv")" ]; then ok "IT-19 input CSV unchanged"; else bad "IT-19 input CSV was overwritten"; fi
+
 echo
 echo "integration: $pass passed, $failed failed"
 [ "$failed" -eq 0 ]

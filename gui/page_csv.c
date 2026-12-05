@@ -765,7 +765,7 @@ static void on_convert(GtkWidget *b, gpointer data)
         ui_notice_set(app->conv_banner, MSG_ERROR, "Choose an output file first.");
         return;
     }
-    if (g_strcmp0(out, app->csv_path) == 0) {
+    if (g_strcmp0(out, app->csv_path) == 0 || bt_same_file(out, app->csv_path)) {
         g_free(out);
         ui_notice_set(app->conv_banner, MSG_ERROR, "The output file must not be the input CSV.");
         return;
