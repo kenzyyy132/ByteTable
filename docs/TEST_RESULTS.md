@@ -156,3 +156,18 @@ Same verification script; the clean clone checks out `redesign-light`:
 - GUI walkthrough under ASan + UBSan: 15/15, 0 reports (**leak detection off**, GUI leaks not verified).
 - Fresh `git clone -b redesign-light`: `make` 0 warnings, 177/177, 24/24, all 5 demo files present.
 - Still manual: `docs/MANUAL_GUI_CHECKLIST.md` (22 checks, not yet run).
+
+## 2026-12-06 — Premium redesign branch `redesign-premium`, committed HEAD 608558b (no patches)
+Same verification script; the clean clone checks out `redesign-premium`:
+- `make clean && make`: 0 warnings, 0 errors. `make test`: 177/177, 24/24.
+- `make sanitize`: 177/177, 24/24, 0 sanitizer reports.
+- Valgrind (same 6 runs): 0 errors, all heap blocks freed in every run.
+- Demo datasets: valid 12 × 7 and 10000 × 8; invalid → exit 1, 7 errors; corrupted → exit 1;
+  demo/students.btbl identical to a fresh conversion; make_demo.sh changes nothing.
+- Round trips byte-identical: students 672 → 717 B, sales_large 520962 → 395508 B.
+- GUI walkthrough 15/15, 0 GTK warnings at 1024×768, 1280×800, 1536×1024, 1920×1080.
+- GUI walkthrough under ASan + UBSan: 15/15, 0 reports (**leak detection off**, GUI leaks not verified).
+- Fresh `git clone -b redesign-premium`: `make` 0 warnings, 177/177, 24/24, all 5 demo files present.
+- Same-file protection: covered by IT-19 (CLI) and test_io.c; the GUI check in `on_convert` is
+  unchanged code but is not exercised by the automated walkthrough (manual checklist item).
+- Still manual: `docs/MANUAL_GUI_CHECKLIST.md` (22 checks, not yet run).

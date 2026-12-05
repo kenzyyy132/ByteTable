@@ -185,3 +185,18 @@ Note: intermediate commits are module snapshots; only the final state is expecte
 - Verification of the committed branch from a fresh clone: all green (TEST_RESULTS.md).
 - **Waiting:** owner approval of the look before merging into main; manual GUI checklist; push
   approval; D13–D15.
+
+## 2026-12-06 — Premium redesign on branch `redesign-premium` (not merged)
+- Owner rejected both earlier looks and supplied two reference images (dark bento dashboards).
+- New shell: sidebar removed; the title bar holds the wordmark, the five pages in one pill and the
+  Demo / Open buttons. Every page rebuilt as tile grids (Import hero + counts + preview; Schema
+  editor + valid/issue count tiles + verdict tile + problem inspector; Conversion studio with
+  source / size change / output tiles, pipeline and a region-split size chart; Reader tiles;
+  Hex anatomy strip above the dump, lime selected-byte card).
+- Theme: obsidian / graphite, electric lime accent, gradient hero tiles; regions lavender / peach /
+  mint. New logo. Size change now shows the real percentage (larger or smaller).
+- One review pass on real screenshots fixed: empty type dropdown text, hex ASCII column clipped at
+  1024 px, header too wide for 1024 px (shorter Demo label), uneven top-bar control heights.
+- GTK 3 limits: no backdrop blur (translucent gradients instead).
+- Verification of the committed branch from a fresh clone: all green (TEST_RESULTS.md).
+- **Waiting:** owner picks a design to merge; manual GUI checklist; push approval; D13–D15.
