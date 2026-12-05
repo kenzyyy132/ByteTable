@@ -92,3 +92,10 @@ Note: intermediate commits are module snapshots; only the final state is expecte
 - Everyone: fix bugs they find (with a regression test), update VIVA_PREPARATION after studying each module.
 
 **Pending decisions:** push to a private GitHub repo (needs user approval), D13–D15 (instructor).
+
+## 2026-12-05 — Environment verified, project migrated, first real build
+- WSL2 Ubuntu-24.04 VERSION 2, user kenzy, DISPLAY=:0 WAYLAND=wayland-0 (WSLg OK).
+- Migrated with `cp -a` to `~/bytetable`; `diff -r` identical; 14 commits preserved; git config fixed (filemode true, ignorecase false); file modes normalized to 644/755 (tree clean afterwards). Repo-local git identity copied from the Windows identity (same person).
+- **Build/test results (real):** see docs/TEST_RESULTS.md — 0 warnings core; GUI 2 warnings fixed (commit 6981142); 173/173 unit, 22/22 integration, ASan/UBSan clean, Valgrind 0 errors 0 leaks.
+- **Work location from now on: `~/bytetable` only** (the D: copy is the old snapshot; do not edit it).
+- Next: GUI run + automated GUI walkthrough with screenshots, design polish.
