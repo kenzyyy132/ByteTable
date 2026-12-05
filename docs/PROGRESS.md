@@ -106,3 +106,10 @@ Note: intermediate commits are module snapshots; only the final state is expecte
 - After the changes: `make test` 173/173 + 22/22, `make sanitize` clean, GUI build 0 warnings.
 - Commit: 9731f80 `gui: automated walkthrough (BYTETABLE_TOUR) and layout fixes`.
 - Still manual: file chooser dialogs (M3 checklist).
+
+## 2026-12-05 — Project functionally complete (local)
+- Clean-clone check: `git clone ~/bytetable /tmp/clonetest && make && make test` → 0 warnings, 173/173 unit, 22/22 integration. README instructions verified.
+- VS Code: extension `ms-vscode-remote.remote-wsl` v1.104.7 installed on Windows (open the project with `code ~/bytetable` from Ubuntu).
+- Commits after migration: 6981142 (GUI warnings), de6719c (test results), 9731f80 (GUI walkthrough + polish), 4faf5d1 (GUI results docs), plus this log update.
+- **Not done / waiting on approval:** push to a private GitHub repo; D13–D15 (instructor).
+- **Teammate tasks:** unchanged (see "Remaining tasks" above); the M3 manual GUI checklist now only needs the file dialogs + resizing, M2 Valgrind task can re-run and confirm.
