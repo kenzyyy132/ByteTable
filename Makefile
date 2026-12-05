@@ -43,6 +43,22 @@ all: core gui
 core: $(CLI) $(TESTS)
 gui: $(GUI)
 
+# GUI resources (theme.css, logo, icons) are compiled into the program with
+# glib-compile-resources, so the GUI finds them from any working directory.
+RES_DIR  = gui/resources
+RES_XML  = $(RES_DIR)/bytetable.gresource.xml
+RES_DEPS = $(RES_XML) $(wildcard $(RES_DIR)/*.css $(RES_DIR)/*.svg $(RES_DIR)/icons/scalable/actions/*.svg)
+RES_C    = $(BUILD)/gui/resources.c
+RES_OBJ  = $(BUILD)/gui/resources.o
+
+$(RES_C): $(RES_DEPS)
+	@mkdir -p $(dir $@)
+	glib-compile-resources --sourcedir=$(RES_DIR) --generate-source --target=$@ $(RES_XML)
+
+# Generated code (one long byte array): compiled without -Wpedantic.
+$(RES_OBJ): $(RES_C)
+	$(CC) $(GTK_CFLAGS) -g $(EXTRA_CFLAGS) -c $< -o $@
+
 # Compile one .c into one .o (create the output folder first).
 # -MMD -MP also write a .d file listing the headers this .c includes.
 $(BUILD)/%.o: %.c
@@ -63,8 +79,8 @@ $(CLI): $(CLI_OBJ) $(LIB)
 $(TESTS): $(TEST_OBJ) $(LIB)
 	$(CC) $(CFLAGS) $(TEST_OBJ) $(LIB) $(LDFLAGS) -o $@
 
-$(GUI): $(GUI_OBJ) $(LIB)
-	$(CC) $(CFLAGS) $(GUI_OBJ) $(LIB) $(LDFLAGS) $(GTK_LIBS) -o $@
+$(GUI): $(GUI_OBJ) $(RES_OBJ) $(LIB)
+	$(CC) $(CFLAGS) $(GUI_OBJ) $(RES_OBJ) $(LIB) $(LDFLAGS) $(GTK_LIBS) -o $@
 
 test: $(TESTS) $(CLI)
 	./$(TESTS)

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Files compiled into the GUI program (see Makefile: glib-compile-resources). -->
+<gresources>
+  <gresource prefix="/org/bytetable">
+    <file>theme.css</file>
+    <file>bytetable.svg</file>
+    <file>icons/scalable/actions/bt-arrow-right-symbolic.svg</file>
+    <file>icons/scalable/actions/bt-check-symbolic.svg</file>
+    <file>icons/scalable/actions/bt-convert-symbolic.svg</file>
+    <file>icons/scalable/actions/bt-error-symbolic.svg</file>
+    <file>icons/scalable/actions/bt-file-symbolic.svg</file>
+    <file>icons/scalable/actions/bt-hex-symbolic.svg</file>
+    <file>icons/scalable/actions/bt-import-symbolic.svg</file>
+    <file>icons/scalable/actions/bt-info-symbolic.svg</file>
+    <file>icons/scalable/actions/bt-open-symbolic.svg</file>
+    <file>icons/scalable/actions/bt-reader-symbolic.svg</file>
+    <file>icons/scalable/actions/bt-save-symbolic.svg</file>
+    <file>icons/scalable/actions/bt-schema-symbolic.svg</file>
+    <file>icons/scalable/actions/bt-suggest-symbolic.svg</file>
+  </gresource>
+</gresources>
