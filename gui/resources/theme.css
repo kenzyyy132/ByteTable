@@ -1,373 +1,398 @@
-/* ==========================================================================
- * ByteTable theme (GTK 3 CSS), light "instrument" design
+/* ByteTable GTK 3 theme: "obsidian studio".
  *
  * Every color is a named token (@define-color). Change a token here and all
- * screens follow. C code reads the same tokens with ui_color() for the few
- * things it paints itself (hex dump colors, size chart, layout bar).
+ * screens follow; C code reads the same tokens with ui_color() for the
+ * Cairo charts and the hex dump colors.
  *
- * Idea: a quiet paper-and-graphite workspace. Ink (near-black) carries the
- * main actions, cobalt marks focus and selection only, and the three BTBL
- * region colors (violet header, amber schema, teal records) are the
- * product's signature: they appear wherever bytes of the file are shown.
+ * Identity: obsidian canvas, graphite tiles, one electric-lime accent for
+ * action and selection. The three parts of a .btbl file always keep their
+ * own colors: header = lavender, schema = peach, records = mint.
+ * Gradient hero tiles carry the main facts of each page (mint to lime for
+ * CSV data, lavender to violet for binary data).
  *
- * Type scale: 11 / 12 / 13 / 15 / 20 px.  Spacing: 4, 8, 12, 16, 24, 32 px.
- * Radii: 4 (tags, inputs), 6 (buttons), 8 (panels). No gradients, no glow.
- * ========================================================================== */
+ * GTK 3 CSS has no backdrop blur, so "glass" layers are drawn as
+ * translucent gradients over the obsidian canvas instead. */
 
-/* ---- surfaces ---- */
-@define-color bt_bg        #F5F5F3;   /* app canvas behind panels */
-@define-color bt_sidebar   #EDEDEA;   /* sidebar, title bar, status bar */
-@define-color bt_surface   #FFFFFF;   /* panels, tables, hex dump */
-@define-color bt_raised    #F4F4F2;   /* table headers, hover, quiet buttons */
-@define-color bt_border    #E1E1DC;   /* hairlines */
+/* ---------- tokens ---------- */
+@define-color bt_bg        #0D1018;   /* obsidian canvas, top bar, hex dump */
+@define-color bt_sidebar   #151924;   /* pill tracks, status chips */
+@define-color bt_surface   #22252F;   /* graphite panels and tiles */
+@define-color bt_raised    #2C303C;   /* elevated controls, chart tracks */
+@define-color bt_border    #343846;   /* hairlines */
+@define-color bt_deep      #171B2B;   /* deep navy end of tile gradients */
 
-/* ---- text (contrast on white: 16.6, 7.6, 4.9 : 1) ---- */
-@define-color bt_text      #17181B;
-@define-color bt_text2     #4D5159;
-@define-color bt_muted     #6A6E76;
+@define-color bt_text      #F6F7FB;
+@define-color bt_text2     #A6AAB8;
+@define-color bt_muted     #7E8394;
 
-/* ---- ink, accent and states ---- */
-@define-color bt_ink       #1D1E22;   /* primary buttons */
-@define-color bt_accent    #2F55D4;   /* cobalt: focus, selection, links */
-@define-color bt_on_accent #FFFFFF;
-@define-color bt_ok        #177A4B;
-@define-color bt_warn      #9A5B00;
-@define-color bt_err       #C2322B;
-@define-color bt_info      #2F55D4;
+@define-color bt_ink       #0D1018;   /* text and buttons on light gradients */
+@define-color bt_accent    #D6FF70;   /* electric lime: action, focus, selection */
+@define-color bt_on_accent #0D1018;
+@define-color bt_ok        #85E6C0;
+@define-color bt_warn      #FFC78B;
+@define-color bt_err       #FF8A7A;
+@define-color bt_info      #B9A0F5;
 
-/* ---- BTBL file regions: the same meaning on every screen ---- */
-@define-color region_header  #6B4BD6;
-@define-color region_schema  #B06A00;
-@define-color region_records #0C7D69;
+@define-color bt_lavender  #B9A0F5;
+@define-color bt_violet    #8C74EE;
+@define-color bt_mint      #85E6C0;
+@define-color bt_peach     #FFC78B;
 
+/* the three regions of a .btbl file (hex view, anatomy bars, logo) */
+@define-color region_header  #B9A0F5;
+@define-color region_schema  #FFC78B;
+@define-color region_records #85E6C0;
 
-/* ============================== base ============================== */
-
+/* ---------- base ---------- */
 window.bytetable {
   background-color: @bt_bg;
   color: @bt_text;
-  font-family: "Inter", "Ubuntu Sans", "Cantarell", "DejaVu Sans", sans-serif;
+  font-family: "Ubuntu Sans", "Ubuntu", "Cantarell", sans-serif;
   font-size: 13px;
 }
-
-.bytetable .mono,
-.bytetable textview.hexview {
-  font-family: "JetBrains Mono", "Ubuntu Sans Mono", "DejaVu Sans Mono", monospace;
-  font-size: 12px;
+.workspace {
+  background-image: linear-gradient(180deg, #121726 0%, @bt_bg 38%);
 }
-
-.bytetable *:focus {
-  outline-color: alpha(@bt_accent, 0.7);
-  outline-style: solid;
-  outline-width: 2px;
-  outline-offset: -2px;
+.mono, .bytetable textview.hexview {
+  font-family: "Ubuntu Sans Mono", "Ubuntu Mono", "DejaVu Sans Mono", monospace;
 }
-
-.bytetable stack,
-.bytetable list,
-.bytetable scrolledwindow,
+.bytetable *:focus { outline-color: alpha(@bt_accent, 0.7); }
 .bytetable viewport { background-color: transparent; }
-
 .bytetable undershoot, .bytetable overshoot { background: none; }
-
 .bytetable separator { background-color: @bt_border; min-width: 1px; min-height: 1px; }
+.muted { color: @bt_muted; font-size: 12px; }
+.text2 { color: @bt_text2; }
+.summary { color: @bt_text2; }
 
-/* title bar (client-side decoration) */
+/* ---------- top bar: brand, floating pill navigation, tools ---------- */
 .bytetable headerbar {
-  background-color: @bt_sidebar;
+  background-color: @bt_bg;
   background-image: none;
   border: none;
-  border-bottom: 1px solid @bt_border;
   box-shadow: none;
-  min-height: 34px;
-  padding: 0 8px;
+  min-height: 52px;
+  padding: 4px 16px;
 }
-.bytetable headerbar .title { font-size: 12px; font-weight: 600; color: @bt_text; }
-.bytetable headerbar .subtitle { font-size: 11px; color: @bt_muted; }
-.bytetable headerbar button { padding: 2px; min-height: 20px; min-width: 20px; color: @bt_text2; }
-.bytetable headerbar button:hover { background-color: alpha(@bt_text, 0.07); }
+.bytetable headerbar .title { color: @bt_text; }
+.wordmark { font-size: 19px; color: @bt_text; letter-spacing: -0.3px; }
+.brand { margin-right: 12px; }
 
-
-/* ============================== sidebar ============================== */
-
-.sidebar {
+.nav-pill {
   background-color: @bt_sidebar;
-  border-right: 1px solid @bt_border;
-  padding: 14px 10px 12px 10px;
+  border: 1px solid alpha(@bt_text, 0.07);
+  border-radius: 999px;
+  padding: 3px;
 }
-.brand { padding: 0 6px 6px 6px; }
-.brand-name { font-size: 15px; font-weight: 700; color: @bt_text; letter-spacing: -0.2px; }
-.brand-desc { font-size: 11px; color: @bt_muted; }
-
-.nav-group { font-size: 11px; font-weight: 600; color: @bt_muted; margin: 22px 8px 6px 8px; }
-
 .bytetable button.nav-item {
+  border-radius: 999px;
+  padding: 5px 13px;
+  min-height: 22px;
   background-color: transparent;
   background-image: none;
-  border: 1px solid transparent;
+  border: none;
   box-shadow: none;
-  border-radius: 6px;
-  padding: 6px 8px;
-  margin: 1px 0;
 }
 .bytetable button.nav-item label { color: @bt_text2; font-weight: 500; }
 .bytetable button.nav-item image { color: @bt_muted; }
-.bytetable button.nav-item:hover { background-color: alpha(@bt_text, 0.05); }
+.bytetable button.nav-item:hover { background-color: alpha(@bt_text, 0.06); }
 .bytetable button.nav-item:hover label { color: @bt_text; }
-/* active page: a white "sheet" lifted from the sidebar, like a selected tab */
-.bytetable button.nav-item.active {
-  background-color: @bt_surface;
-  border-color: @bt_border;
-  box-shadow: 0 1px 2px alpha(@bt_text, 0.06);
-}
-.bytetable button.nav-item.active label { color: @bt_text; font-weight: 600; }
-.bytetable button.nav-item.active image { color: @bt_text; }
+.bytetable button.nav-item.active { background-color: @bt_accent; }
+.bytetable button.nav-item.active label { color: @bt_on_accent; font-weight: 600; }
+.bytetable button.nav-item.active image { color: @bt_on_accent; }
 .bytetable button.nav-item image.nav-state.ok { color: @bt_ok; }
 .bytetable button.nav-item image.nav-state.bad { color: @bt_err; }
+.bytetable button.nav-item.active image.nav-state { color: @bt_on_accent; }
+.bytetable button.nav-item:focus { outline-color: alpha(@bt_accent, 0.6); outline-offset: -2px; }
 
-.sidebar-foot { font-size: 11px; color: @bt_muted; padding: 0 8px; }
-
-
-/* ============================== page frame ============================== */
-
-.page-head {
-  padding: 20px 28px 16px 28px;
-  background-color: @bt_bg;
+.bytetable headerbar button.titlebutton {
+  border-radius: 999px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  color: @bt_text2;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
 }
-.page-title { font-size: 20px; font-weight: 600; color: @bt_text; letter-spacing: -0.3px; }
+.bytetable headerbar button.titlebutton:hover { background-color: alpha(@bt_text, 0.08); color: @bt_text; }
+
+.bytetable button.round {
+  border-radius: 999px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  background-color: @bt_sidebar;
+  background-image: none;
+  border: 1px solid alpha(@bt_text, 0.08);
+  box-shadow: none;
+  color: @bt_text;
+}
+.bytetable button.round:hover { background-color: @bt_raised; }
+
+/* ---------- page heading ---------- */
+.page-head { padding: 12px 28px 14px 28px; }
+.page-title { font-size: 30px; font-weight: 400; color: @bt_text; letter-spacing: -0.8px; }
 .page-subtitle { font-size: 13px; color: @bt_text2; }
-.page-body { padding: 4px 28px 20px 28px; }
+.page-body { padding: 0 28px 18px 28px; }
 
-.panel {
+/* ---------- tiles (bento) and panels ---------- */
+.tile, .panel {
   background-color: @bt_surface;
-  border: 1px solid @bt_border;
-  border-radius: 8px;
-  box-shadow: 0 1px 2px alpha(@bt_text, 0.04);
+  background-image: linear-gradient(160deg, @bt_surface 0%, @bt_deep 100%);
+  border-radius: 24px;
+  border: 1px solid alpha(@bt_text, 0.05);
+  box-shadow: 0 10px 30px alpha(#000000, 0.28);
 }
-.panel-head {
-  padding: 10px 16px;
-  min-height: 24px;
-  border-bottom: 1px solid alpha(@bt_border, 0.8);
+.tile { padding: 20px 22px; }
+.tile-title { font-size: 15px; font-weight: 600; color: @bt_text; }
+.tile-text { font-size: 13px; color: @bt_text2; }
+.rule-icon { color: @bt_mint; }
+.kbd {
+  font-family: "Ubuntu Sans Mono", "Ubuntu Mono", monospace;
+  font-size: 11px;
+  color: @bt_text;
+  background-color: @bt_raised;
+  border-radius: 7px;
+  padding: 2px 8px;
+  min-width: 70px;
 }
-.panel-title { font-size: 13px; font-weight: 600; color: @bt_text; }
+
+/* gradient hero tiles: dark ink text on light color */
+.hero-mint {
+  background-color: @bt_mint;
+  background-image: linear-gradient(125deg, @bt_mint 0%, #B4F59A 55%, @bt_accent 100%);
+  border: none;
+}
+.hero-lavender {
+  background-color: @bt_lavender;
+  background-image: linear-gradient(125deg, #CBB9FA 0%, @bt_lavender 45%, @bt_violet 100%);
+  border: none;
+}
+.hero-mint label, .hero-lavender label { color: @bt_ink; }
+.hero-key { font-size: 13px; font-weight: 500; color: alpha(@bt_ink, 0.72); }
+.hero-number { font-size: 42px; font-weight: 500; letter-spacing: -1.5px; }
+.hero-sub { font-size: 12px; color: alpha(@bt_ink, 0.68); }
+.hero-name { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+.hero-path { font-size: 12px; color: alpha(@bt_ink, 0.62); }
+.hero-title { font-size: 30px; font-weight: 500; letter-spacing: -0.6px; }
+.hero-text { font-size: 14px; color: alpha(@bt_ink, 0.75); }
+.hero-icon { color: @bt_ink; }
+.hero-mint .kv-key, .hero-lavender .kv-key { color: alpha(@bt_ink, 0.65); }
+.hero-mint .kv-inline, .hero-lavender .kv-inline { color: @bt_ink; }
+.chip-icon {
+  background-color: @bt_ink;
+  color: @bt_accent;
+  border-radius: 999px;
+  padding: 9px;
+  min-width: 18px;
+  min-height: 18px;
+}
+.dropzone { border: 2px dashed alpha(@bt_ink, 0.22); padding: 28px 30px; }
+
+/* count tiles */
+.tile-stat .kv-value { font-size: 40px; }
+.tile-mint { background-image: linear-gradient(160deg, alpha(@bt_mint, 0.20) 0%, alpha(@bt_mint, 0.04) 100%); }
+.tile-mint .kv-value { color: @bt_mint; }
+.tile-peach { background-image: linear-gradient(160deg, alpha(@bt_peach, 0.20) 0%, alpha(@bt_peach, 0.04) 100%); }
+.tile-peach .kv-value { color: @bt_peach; }
+
+/* conversion: the change between the two files */
+.tile-delta { background-image: linear-gradient(160deg, #1B2030 0%, @bt_bg 100%); }
+.delta-icon {
+  background-color: @bt_accent;
+  color: @bt_on_accent;
+  border-radius: 999px;
+  padding: 10px;
+}
+.delta-number { font-size: 30px; font-weight: 500; color: @bt_text; letter-spacing: -0.8px; }
+.delta-number.down { color: @bt_mint; }
+.delta-number.up { color: @bt_peach; }
+.shape-value { font-family: "Ubuntu Sans Mono", monospace; font-size: 14px; color: @bt_text; }
+
+/* hex: anatomy strip */
+.tile-anatomy { background-image: linear-gradient(110deg, #262A3A 0%, #1A1F33 60%, #14182A 100%); }
+.anatomy-name { font-family: "Ubuntu Sans Mono", monospace; font-size: 15px; font-weight: 600; color: @bt_text; }
+
+.panel { padding: 0; }
+.panel-head { padding: 16px 22px 12px 22px; }
+.panel-title { font-size: 15px; font-weight: 600; color: @bt_text; }
 .panel-meta { font-size: 12px; color: @bt_muted; }
-.panel-body { padding: 16px; }
+.panel-body { padding: 4px 22px 20px 22px; }
 .section-title { font-size: 12px; font-weight: 600; color: @bt_text; margin-top: 8px; }
 
-.muted { color: @bt_muted; font-size: 12px; }
-.text2 { color: @bt_text2; }
+/* metrics (key / big value / caption) */
+.metric { padding: 0; }
+.kv-key { font-size: 12px; color: @bt_text2; }
+.kv-value { font-size: 28px; font-weight: 500; color: @bt_text; letter-spacing: -0.8px; }
+.kv-sub { font-size: 12px; color: @bt_muted; }
+.kv-inline { color: @bt_text; }
 
-
-/* ============================== buttons ============================== */
-
+/* ---------- buttons: pills ---------- */
 .bytetable button {
+  border-radius: 999px;
+  padding: 7px 18px;
+  min-height: 22px;
   background-image: none;
+  box-shadow: none;
   text-shadow: none;
   -gtk-icon-shadow: none;
-  box-shadow: none;
-  border-radius: 6px;
-  min-height: 18px;
-  padding: 5px 12px;
-  transition: background-color 120ms ease, border-color 120ms ease;
 }
 .bytetable button label { font-weight: 500; }
+.bytetable button.primary { background-color: @bt_accent; border: 1px solid @bt_accent; }
+.bytetable button.primary label, .bytetable button.primary image { color: @bt_on_accent; font-weight: 600; }
+.bytetable button.primary:hover { background-color: #E2FF96; border-color: #E2FF96; }
+.bytetable button.primary:active { background-color: #C2EC5A; }
+.bytetable button.primary:disabled { background-color: alpha(@bt_text, 0.08); border-color: transparent; }
+.bytetable button.primary:disabled label, .bytetable button.primary:disabled image { color: alpha(@bt_text, 0.35); }
 
-/* primary = ink: the one action that moves the work forward */
-.bytetable button.primary { background-color: @bt_ink; border: 1px solid @bt_ink; }
-.bytetable button.primary label,
-.bytetable button.primary image { color: #FFFFFF; font-weight: 600; }
-.bytetable button.primary:hover { background-color: #33353B; border-color: #33353B; }
-.bytetable button.primary:active { background-color: #000000; }
-.bytetable button.primary:focus { outline-color: alpha(@bt_accent, 0.9); outline-offset: 1px; }
-.bytetable button.primary:disabled { background-color: alpha(@bt_ink, 0.12); border-color: transparent; }
-.bytetable button.primary:disabled label,
-.bytetable button.primary:disabled image { color: alpha(@bt_text, 0.4); }
-
-.bytetable button.secondary {
-  background-color: @bt_surface;
-  border: 1px solid shade(@bt_border, 0.94);
-  box-shadow: 0 1px 1px alpha(@bt_text, 0.05);
+.bytetable button.secondary, .bytetable button.demo-button {
+  background-color: @bt_raised;
+  border: 1px solid alpha(@bt_text, 0.08);
 }
-.bytetable button.secondary label,
-.bytetable button.secondary image { color: @bt_text; }
-.bytetable button.secondary:hover { background-color: @bt_raised; border-color: shade(@bt_border, 0.85); }
-.bytetable button.secondary:active { background-color: shade(@bt_raised, 0.97); }
-.bytetable button.secondary:disabled { background-color: transparent; border-color: @bt_border; box-shadow: none; }
-.bytetable button.secondary:disabled label,
-.bytetable button.secondary:disabled image { color: alpha(@bt_text, 0.35); }
+.bytetable button.secondary label, .bytetable button.secondary image,
+.bytetable button.demo-button label, .bytetable button.demo-button image { color: @bt_text; }
+.bytetable button.secondary:hover, .bytetable button.demo-button:hover { background-color: #363B49; }
+.bytetable button.secondary:disabled { background-color: transparent; border-color: alpha(@bt_text, 0.08); }
+.bytetable button.secondary:disabled label, .bytetable button.secondary:disabled image { color: alpha(@bt_text, 0.3); }
+.bytetable button.demo-button { margin: 0; padding: 6px 16px; }
 
+/* on a light gradient: ink primary, white secondary */
+.hero-mint button.primary, .hero-lavender button.primary { background-color: @bt_ink; border-color: @bt_ink; }
+.hero-mint button.primary label, .hero-mint button.primary image,
+.hero-lavender button.primary label, .hero-lavender button.primary image { color: #FFFFFF; }
+.hero-mint button.primary:hover, .hero-lavender button.primary:hover { background-color: #23283A; }
+.bytetable button.light { background-color: #FFFFFF; border: 1px solid #FFFFFF; }
+.bytetable button.light label, .bytetable button.light image { color: @bt_ink; }
+.bytetable button.light:hover { background-color: #EEF0F6; }
 
-/* ============================== inputs ============================== */
-
+/* ---------- inputs ---------- */
 .bytetable entry {
-  background-color: @bt_surface;
+  background-color: @bt_bg;
   background-image: none;
   color: @bt_text;
-  border: 1px solid shade(@bt_border, 0.94);
-  border-radius: 6px;
-  box-shadow: inset 0 1px 1px alpha(@bt_text, 0.03);
-  padding: 5px 9px;
-  min-height: 18px;
+  border: 1px solid @bt_border;
+  border-radius: 14px;
+  padding: 8px 14px;
+  box-shadow: none;
   caret-color: @bt_accent;
 }
 .bytetable entry:focus { border-color: @bt_accent; box-shadow: 0 0 0 2px alpha(@bt_accent, 0.18); outline-width: 0; }
-.bytetable entry selection { background-color: alpha(@bt_accent, 0.25); color: @bt_text; }
-
+.bytetable entry selection { background-color: alpha(@bt_accent, 0.3); color: @bt_text; }
 .bytetable combobox button {
-  background-color: @bt_surface;
-  border: 1px solid shade(@bt_border, 0.94);
-  padding: 3px 8px;
-  min-height: 18px;
+  border-radius: 10px;
+  padding: 4px 12px;
+  background-color: @bt_raised;
+  border: 1px solid alpha(@bt_text, 0.06);
 }
-.bytetable combobox button cellview,
-.bytetable combobox button label { font-family: "JetBrains Mono", "Ubuntu Sans Mono", monospace; font-size: 12px; color: @bt_text; }
-.bytetable combobox button arrow { color: @bt_muted; }
-.bytetable combobox button:hover { border-color: shade(@bt_border, 0.8); background-color: @bt_raised; }
-.bytetable combobox button:checked { border-color: @bt_accent; }
-
-.bytetable spinbutton {
-  background-color: @bt_surface;
-  border: 1px solid shade(@bt_border, 0.94);
-  border-radius: 6px;
-  box-shadow: none;
+.bytetable combobox button label {
+  font-family: "Ubuntu Sans Mono", "Ubuntu Mono", monospace;
+  font-size: 12px;
   color: @bt_text;
 }
-.bytetable spinbutton entry { border: none; box-shadow: none; background-color: transparent; min-width: 36px; padding: 3px 8px; }
-.bytetable spinbutton button {
-  background-color: transparent;
+.bytetable combobox, .bytetable combobox button, .bytetable combobox cellview { color: @bt_text; }
+.bytetable combobox cellview { font-family: "Ubuntu Sans Mono", "Ubuntu Mono", monospace; font-size: 12px; }
+.bytetable combobox button arrow { color: @bt_text2; }
+.bytetable combobox button:hover { background-color: #363B49; }
+.bytetable combobox button:checked { border-color: @bt_accent; }
+.bytetable spinbutton {
+  background-color: @bt_raised;
+  border: 1px solid alpha(@bt_text, 0.06);
+  border-radius: 999px;
+  color: @bt_text;
+}
+.bytetable spinbutton entry {
   border: none;
-  border-left: 1px solid @bt_border;
-  border-radius: 0;
-  padding: 0 8px;
+  box-shadow: none;
+  background-color: transparent;
+  min-width: 36px;
+  padding: 3px 10px;
+}
+.bytetable spinbutton button {
+  border-radius: 999px;
+  border: none;
+  padding: 4px 9px;
+  background-color: transparent;
   color: @bt_text2;
 }
-.bytetable spinbutton button:hover { background-color: @bt_raised; color: @bt_text; }
+.bytetable spinbutton button:hover { background-color: alpha(@bt_text, 0.08); color: @bt_text; }
 .bytetable spinbutton button:disabled { color: alpha(@bt_muted, 0.4); }
 .bytetable spinbutton:disabled { color: @bt_muted; }
 
-menu, .menu {
-  background-color: @bt_surface;
-  border: 1px solid @bt_border;
-  padding: 4px 0;
-}
-menu menuitem { padding: 5px 14px; color: @bt_text; }
-menu menuitem:hover { background-color: alpha(@bt_accent, 0.1); }
-
-tooltip, tooltip.background {
-  background-color: @bt_ink;
-  border: none;
-  border-radius: 5px;
-  box-shadow: none;
-}
-tooltip label { color: #F4F4F2; font-size: 12px; }
+menu, .menu { background-color: @bt_surface; border: 1px solid @bt_border; padding: 4px; }
+menu menuitem { padding: 6px 14px; color: @bt_text; border-radius: 8px; }
+menu menuitem:hover { background-color: alpha(@bt_accent, 0.12); }
+tooltip, tooltip.background { background-color: @bt_raised; border-radius: 10px; border: 1px solid @bt_border; }
+tooltip label { color: @bt_text; font-size: 12px; }
 
 .bytetable scrollbar { background-color: transparent; border: none; }
 .bytetable scrollbar slider {
-  background-color: alpha(@bt_text, 0.2);
-  border: 2px solid transparent;
-  border-radius: 6px;
   min-width: 6px;
   min-height: 6px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-color: alpha(@bt_text, 0.18);
 }
-.bytetable scrollbar slider:hover { background-color: alpha(@bt_text, 0.36); }
+.bytetable scrollbar slider:hover { background-color: alpha(@bt_text, 0.34); }
 
-
-/* ============================== data tables ============================== */
-
+/* ---------- data tables ---------- */
 .bytetable treeview.view {
-  background-color: @bt_surface;
+  background-color: transparent;
   color: @bt_text;
-  border-top-color: alpha(@bt_border, 0.9);    /* horizontal grid lines */
-  border-left-color: alpha(@bt_border, 0.6);
+  border-top-color: alpha(@bt_text, 0.05);
+  border-left-color: alpha(@bt_text, 0.05);
 }
-.bytetable treeview.view:hover { background-color: alpha(@bt_accent, 0.04); }
-.bytetable treeview.view:selected,
-.bytetable treeview.view:selected:focus { background-color: alpha(@bt_accent, 0.12); color: @bt_text; }
+.bytetable treeview.view:hover { background-color: alpha(@bt_accent, 0.05); }
+.bytetable treeview.view:selected, .bytetable treeview.view:selected:focus {
+  background-color: alpha(@bt_accent, 0.16);
+  color: @bt_text;
+}
 .bytetable treeview header button {
-  background-color: @bt_raised;
-  border: none;
-  border-bottom: 1px solid @bt_border;
-  border-right: 1px solid alpha(@bt_border, 0.6);
   border-radius: 0;
-  box-shadow: none;
-  padding: 6px 10px;
+  padding: 8px 10px;
+  background-color: alpha(@bt_text, 0.03);
+  border: none;
+  border-bottom: 1px solid alpha(@bt_text, 0.06);
 }
 .bytetable treeview header button label { color: @bt_text2; font-weight: 600; font-size: 12px; }
 .bytetable treeview header button:hover label { color: @bt_text; }
 
-
-/* ============================== notices, tags, metrics ============================== */
-
-.notice { border-radius: 6px; padding: 9px 12px; border: 1px solid transparent; }
+/* ---------- notices ---------- */
+.notice { border-radius: 14px; padding: 10px 14px; border: 1px solid transparent; }
 .notice label { color: @bt_text; }
-.notice-info  { background-color: alpha(@bt_info, 0.06); border-color: alpha(@bt_info, 0.22); }
+.notice-info  { background-color: alpha(@bt_info, 0.10); border-color: alpha(@bt_info, 0.25); }
 .notice-info image { color: @bt_info; }
-.notice-ok    { background-color: alpha(@bt_ok, 0.07); border-color: alpha(@bt_ok, 0.25); }
+.notice-ok    { background-color: alpha(@bt_ok, 0.10); border-color: alpha(@bt_ok, 0.28); }
 .notice-ok image { color: @bt_ok; }
-.notice-error { background-color: alpha(@bt_err, 0.06); border-color: alpha(@bt_err, 0.28); }
+.notice-error { background-color: alpha(@bt_err, 0.10); border-color: alpha(@bt_err, 0.30); }
 .notice-error image { color: @bt_err; }
 
+/* ---------- tags ---------- */
 .tag {
-  border-radius: 4px;
-  padding: 1px 6px;
-  font-family: "JetBrains Mono", "Ubuntu Sans Mono", monospace;
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-family: "Ubuntu Sans Mono", "Ubuntu Mono", monospace;
   font-size: 11px;
 }
-.tag-int  { color: @region_header; background-color: alpha(@region_header, 0.09); }
-.tag-str  { color: @region_records; background-color: alpha(@region_records, 0.09); }
-.tag-loc  { color: @bt_err; background-color: alpha(@bt_err, 0.08); }
-.tag-col  { color: @bt_text2; background-color: alpha(@bt_text, 0.06); }
+.tag-int  { color: @region_header; background-color: alpha(@region_header, 0.14); }
+.tag-str  { color: @region_records; background-color: alpha(@region_records, 0.14); }
+.tag-loc  { color: @bt_err; background-color: alpha(@bt_err, 0.14); }
+.tag-col  { color: @bt_text2; background-color: alpha(@bt_text, 0.07); }
 
-.metric { padding: 10px 22px; border-left: 1px solid @bt_border; }
-.metric.first { border-left: none; padding-left: 0; }
-.kv-key { font-size: 11px; color: @bt_muted; }
-.kv-value { font-size: 20px; font-weight: 600; color: @bt_text; letter-spacing: -0.3px; }
-.kv-sub { font-size: 11px; color: @bt_muted; }
-.kv-inline { color: @bt_text; }
-
-.swatch { min-width: 10px; min-height: 10px; border-radius: 3px; }
-.sw-header  { background-color: @region_header; }
-.sw-schema  { background-color: @region_schema; }
-.sw-records { background-color: @region_records; }
-.sw-insp    { background-color: alpha(@region_records, 0.22); border: 1px solid @region_records; }
-.sw-sel     { background-color: @bt_accent; }
-.legend-text { font-size: 12px; color: @bt_text2; }
-
-
-/* ============================== empty states ============================== */
-
-.empty { padding: 32px; }
-.empty-icon { color: @bt_muted; }
-.empty-title { font-size: 15px; font-weight: 600; color: @bt_text; }
+/* ---------- empty states ---------- */
+.empty { padding: 24px; }
+.empty-icon { color: @bt_lavender; }
+.empty-title { font-size: 17px; font-weight: 600; color: @bt_text; }
 .empty-text { color: @bt_text2; }
-
-.dropzone {
-  border: 1px dashed shade(@bt_border, 0.78);
-  border-radius: 10px;
-  background-color: @bt_surface;
-  padding: 44px 56px;
-}
-.dropzone .empty-icon { color: @region_header; }
-
-
-/* ============================== import ============================== */
-
-.file-ident { padding: 12px 16px; }
-.file-icon { color: @region_records; }
 .file-name { font-size: 15px; font-weight: 600; color: @bt_text; }
 
-
-/* ============================== schema editor ============================== */
-
-.grid-head {
-  background-color: @bt_raised;
-  border-bottom: 1px solid @bt_border;
-  padding: 7px 16px;
-}
-.grid-head label { font-size: 11px; font-weight: 600; color: @bt_muted; }
-.bytetable row.schema-row { padding: 5px 16px; border-bottom: 1px solid alpha(@bt_border, 0.7); }
-.bytetable row.schema-row:hover { background-color: alpha(@bt_accent, 0.03); }
-.bytetable row.schema-row.has-error { box-shadow: inset 3px 0 0 @bt_err; background-color: alpha(@bt_err, 0.03); }
+/* ---------- schema editor ---------- */
+.grid-head { padding: 10px 22px; background-color: alpha(@bt_text, 0.03); }
+.grid-head label { font-size: 12px; font-weight: 600; color: @bt_muted; }
+.bytetable list { background-color: transparent; }
+.bytetable row.schema-row { padding: 7px 22px; border-bottom: 1px solid alpha(@bt_text, 0.05); }
+.bytetable row.schema-row:hover { background-color: alpha(@bt_text, 0.03); }
+.bytetable row.schema-row.has-error { box-shadow: inset 3px 0 0 @bt_err; background-color: alpha(@bt_err, 0.06); }
 .col-pos { color: @bt_muted; }
 .col-name { font-weight: 600; color: @bt_text; }
 .col-sample { color: @bt_text2; }
@@ -375,85 +400,86 @@ tooltip label { color: #F4F4F2; font-size: 12px; }
 .col-check.ok { color: @bt_ok; }
 .col-check.bad { color: @bt_err; font-weight: 600; }
 
-.verdict { padding: 16px; border-bottom: 1px solid @bt_border; }
-.verdict-title { font-size: 15px; font-weight: 600; color: @bt_text; }
+/* verdict tile: lime when valid, peach-coral when not */
+.verdict { padding: 18px 20px; }
+.verdict-title { font-size: 17px; font-weight: 600; color: @bt_text; }
 .verdict-text { color: @bt_text2; }
 .verdict-info image { color: @bt_info; }
-.verdict-ok image, .verdict-ok .verdict-title { color: @bt_ok; }
-.verdict-error image, .verdict-error .verdict-title { color: @bt_err; }
+.verdict.verdict-ok {
+  background-image: linear-gradient(125deg, @bt_mint 0%, @bt_accent 100%);
+  border: none;
+}
+.verdict.verdict-error {
+  background-image: linear-gradient(125deg, @bt_peach 0%, #FF9E8C 100%);
+  border: none;
+}
+.verdict-ok label, .verdict-ok image, .verdict-error label, .verdict-error image { color: @bt_ink; }
 
-.bytetable row.error-row { padding: 10px 16px; border-bottom: 1px solid alpha(@bt_border, 0.7); }
-.bytetable row.error-row:hover { background-color: alpha(@bt_err, 0.04); }
+.bytetable row.error-row { padding: 12px 20px; border-bottom: 1px solid alpha(@bt_text, 0.05); }
+.bytetable row.error-row:hover { background-color: alpha(@bt_err, 0.07); }
 .error-msg { color: @bt_text; }
 
-
-/* ============================== convert ============================== */
-
-.pipeline { padding: 14px 18px; }
+/* ---------- conversion pipeline ---------- */
+.pipeline { padding: 12px 22px; }
 .step-icon {
-  min-width: 30px;
-  min-height: 30px;
-  border-radius: 15px;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 999px;
   background-color: @bt_raised;
-  border: 1px solid @bt_border;
   color: @bt_muted;
 }
 .step-title { font-weight: 600; color: @bt_text2; }
 .step-sub { font-size: 12px; color: @bt_muted; }
-.step.done .step-icon { background-color: @bt_ink; border-color: @bt_ink; color: #FFFFFF; }
+.step.done .step-icon { background-color: @bt_accent; color: @bt_on_accent; }
 .step.done .step-title { color: @bt_text; }
 .step.done .step-sub { color: @bt_text2; }
-.step.failed .step-icon { background-color: alpha(@bt_err, 0.1); border-color: alpha(@bt_err, 0.45); color: @bt_err; }
+.step.failed .step-icon { background-color: alpha(@bt_err, 0.18); color: @bt_err; }
 .step.failed .step-title { color: @bt_text; }
 .step.failed .step-sub { color: @bt_err; }
-.step-link { min-height: 2px; background-color: @bt_border; margin: 0 12px; }
-.step-link.done { background-color: @bt_ink; }
+.step-link { min-height: 2px; background-color: @bt_border; margin: 0 12px; border-radius: 2px; }
+.step-link.done { background-color: @bt_accent; }
 
-.summary { color: @bt_text2; }
-
-
-/* ============================== hex inspector ============================== */
-
-.bytetable textview.hexview,
-.bytetable textview.hexview text { background-color: @bt_surface; color: @bt_text2; }
-.bytetable textview.hexview text selection { background-color: alpha(@bt_accent, 0.2); }
-
-.hex-legend { padding: 10px 16px 6px 16px; }
-.hex-bar-wrap { padding: 0 16px 12px 16px; border-bottom: 1px solid @bt_border; }
-.hex-ruler {
-  background-color: @bt_raised;
-  border-bottom: 1px solid @bt_border;
-  padding: 6px 0 5px 0;
-}
-.hex-ruler label { color: @bt_muted; }
+/* ---------- hex inspector ---------- */
+.hexpanel { background-image: none; background-color: #10131C; }
+.bytetable textview.hexview { font-size: 13px; }
+.bytetable textview.hexview text { background-color: #10131C; color: @bt_text2; }
+.bytetable textview.hexview text selection { background-color: alpha(@bt_accent, 0.25); }
 .hex-legend flowboxchild { padding: 0; }
-
-.insp-intro { padding: 12px 16px; border-bottom: 1px solid @bt_border; }
-.field { padding: 12px 16px; border-bottom: 1px solid alpha(@bt_border, 0.7); }
+.hex-ruler { padding: 12px 0 6px 0; border-bottom: 1px solid alpha(@bt_text, 0.05); }
+.hex-ruler label { color: @bt_muted; font-size: 13px; }
+.insp-intro { padding: 4px 22px 14px 22px; border-bottom: 1px solid alpha(@bt_text, 0.05); }
+.field { padding: 12px 22px; border-bottom: 1px solid alpha(@bt_text, 0.05); }
 .field-name { font-weight: 600; color: @bt_text; }
 .field-bytes { font-size: 14px; color: @region_records; }
 .field-key { font-size: 11px; color: @bt_muted; }
 .field-val { color: @bt_text; }
-
 .byte-info {
-  background-color: @bt_ink;
-  border-top: 1px solid @bt_ink;
-  padding: 12px 16px 14px 16px;
+  background-image: linear-gradient(125deg, @bt_accent 0%, @bt_mint 100%);
+  border-radius: 18px;
+  margin: 12px;
+  padding: 14px 16px;
 }
-.byte-info .mono, .byte-info label { color: #F4F4F2; }
-.byte-info .section-title { color: #B9BCC4; }
+.byte-info .mono, .byte-info label { color: @bt_ink; }
+.byte-info .section-title { color: alpha(@bt_ink, 0.7); margin-top: 0; }
 
+.legend-text { font-size: 12px; color: @bt_text2; }
+.swatch { min-width: 10px; min-height: 10px; border-radius: 999px; }
+.sw-header  { background-color: @region_header; }
+.sw-schema  { background-color: @region_schema; }
+.sw-records { background-color: @region_records; }
+.sw-insp    { background-color: alpha(@region_records, 0.3); border: 1px solid @region_records; }
+.sw-sel     { background-color: @bt_accent; }
 
-/* ============================== status bar ============================== */
-
-.statusbar {
-  background-color: @bt_sidebar;
-  border-top: 1px solid @bt_border;
-  padding: 0 0 0 16px;
-  min-height: 28px;
-}
+/* ---------- status bar: small chips ---------- */
+.statusbar { background-color: @bt_bg; padding: 4px 22px 8px 22px; }
 .statusbar label { font-size: 12px; color: @bt_text2; }
-.status-seg { padding: 5px 14px; border-left: 1px solid @bt_border; }
+.status-seg {
+  padding: 4px 12px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background-color: @bt_sidebar;
+  border: 1px solid alpha(@bt_text, 0.05);
+}
 .status-info image { color: @bt_muted; }
 .status-ok image { color: @bt_ok; }
 .status-error image { color: @bt_err; }
@@ -461,14 +487,20 @@ tooltip label { color: #F4F4F2; font-size: 12px; }
 label.status-seg.ok { color: @bt_ok; }
 label.status-seg.bad { color: @bt_err; }
 
-/* demo dataset menu */
-.bytetable button.demo-button { background-color: @bt_surface; border: 1px solid @bt_border; margin: 0; }
-.bytetable button.demo-button label, .bytetable button.demo-button image { color: @bt_text; }
-.bytetable button.demo-button:hover { background-color: @bt_raised; border-color: shade(@bt_border, 0.85); }
-.bytetable popover.demo-menu { background-color: @bt_surface; border: 1px solid @bt_border; border-radius: 8px; padding: 6px; box-shadow: 0 8px 24px alpha(@bt_text, 0.12); }
-.bytetable button.demo-item { padding: 8px 10px; border-radius: 6px; background-color: transparent; border: none; }
+/* ---------- demo menu ---------- */
+.bytetable popover.demo-menu {
+  background-color: @bt_surface;
+  border: 1px solid @bt_border;
+  border-radius: 18px;
+  padding: 6px;
+  box-shadow: 0 12px 32px alpha(#000000, 0.45);
+}
+.bytetable button.demo-item {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background-color: transparent;
+  border: none;
+}
 .bytetable button.demo-item:hover { background-color: @bt_raised; }
 .demo-title { font-weight: 600; color: @bt_text; }
 .demo-desc { font-size: 12px; color: @bt_text2; }
-
-.bytetable button.nav-item:focus { outline-color: alpha(@bt_accent, 0.6); outline-offset: -2px; }

@@ -1,11 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <!-- ByteTable mark: a tiny BTBL file on an ink tile. Top row = header (violet),
-       middle = schema (amber), bottom = records (teal), white outlined cell = inspected byte. -->
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="#1D1E22"/>
-  <rect x="13" y="13" width="38" height="10" rx="2.5" fill="#8F74F0"/>
-  <rect x="13" y="27" width="17" height="10" rx="2.5" fill="#E0A23A"/>
-  <rect x="34" y="27" width="17" height="10" rx="2.5" fill="#E0A23A" fill-opacity=".5"/>
-  <rect x="13" y="41" width="10" height="10" rx="2.5" fill="#2FB89E"/>
-  <rect x="27" y="41" width="10" height="10" rx="2.5" fill="#2FB89E"/>
-  <rect x="42" y="42" width="8" height="8" rx="2" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+  <!-- ByteTable mark: a lime-to-mint tile holding a tiny BTBL file.
+       Three ink rows = header, schema, records; the last row ends in one
+       outlined byte, the byte you are inspecting. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#D6FF70"/>
+      <stop offset="1" stop-color="#85E6C0"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#g)"/>
+  <rect x="14" y="16" width="36" height="8" rx="4" fill="#0D1018"/>
+  <rect x="14" y="28" width="24" height="8" rx="4" fill="#0D1018"/>
+  <rect x="14" y="40" width="14" height="8" rx="4" fill="#0D1018"/>
+  <rect x="33" y="40" width="8" height="8" rx="2.5" fill="none" stroke="#0D1018" stroke-width="2.4"/>
 </svg>
