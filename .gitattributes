@@ -1,0 +1,10 @@
+# Store text files with LF line endings in the repo and in every checkout,
+# even on Windows. Makefiles and shell scripts break with CRLF.
+* text=auto eol=lf
+
+# Test fixtures must stay byte-exact: some CSV fixtures intentionally use CRLF
+# or have no final newline. "-text" = never convert line endings.
+tests/fixtures/** -text
+
+# Our binary table files are never text.
+*.btbl binary
