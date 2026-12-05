@@ -11,6 +11,8 @@ rm -rf "$out"
 [ -n "$2" ] && export BYTETABLE_TOUR_SIZE="$2"
 GDK_BACKEND=x11 BYTETABLE_TOUR="$out" timeout 180 ./build/bytetable-gui tests/fixtures/students.csv > "$out.log" 2>&1
 code=$?
-echo "exit=$code steps=$(grep -c '^\[tour\]' "$out.log") gtk_warnings=$(grep -ci warning "$out.log")"
-grep '^\[tour\]' "$out.log"
+fails=$(grep -c '^\[check\].* FAIL ' "$out.log")
+echo "exit=$code steps=$(grep -c '^\[tour\] [0-9]' "$out.log") checks=$(grep -c '^\[check\]' "$out.log") failed=$fails gtk_warnings=$(grep -ci warning "$out.log")"
+grep -E '^\[(tour|check)\]' "$out.log"
+[ "$fails" -eq 0 ] || exit 1
 exit $code

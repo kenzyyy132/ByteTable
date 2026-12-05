@@ -35,4 +35,4 @@ under `make sanitize` (ASan + UBSan). Sanitizers only check code paths that actu
 | T-BIG-01 | perf | generated 100k-row CSV | converts, round-trips |
 | T-CLI-01 | cli | usage errors and exit codes | correct codes |
 | T-GUI-01 | gui | manual checklist `docs/MANUAL_GUI_CHECKLIST.md` (dialogs, drag and drop, shortcuts, resizing, workflow, errors) | recorded honestly |
-| T-GUI-02 | gui | automated walkthrough, 15 steps, 4 window sizes (`bash tests/gui_tour.sh OUT WxH`) | all steps, 0 GTK warnings |
+| T-GUI-02 | gui | automated walkthrough, 19 steps + 13 `[check]` assertions (same-file refusal, missing folder, shortcuts, problem click), 4 window sizes (`bash tests/gui_tour.sh OUT WxH`) | all steps, 0 GTK warnings |

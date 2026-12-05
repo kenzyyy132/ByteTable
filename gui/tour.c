@@ -8,8 +8,11 @@
  * gtk_button_clicked(), so the real signal handlers and the real engine run.
  * After each step the window content is saved as a PNG file and the status bar text
  * is printed, so the result can be checked without clicking by hand.
+ * Steps 16-19 also print [check] lines (same-file refusal, missing folder,
+ * keyboard shortcuts, problem click) that the test script counts.
  * (File chooser dialogs and drag and drop are not driven; files come from argv.) */
 #include <stdio.h>
+#include <string.h>
 
 #include "app.h"
 
@@ -17,8 +20,30 @@ typedef struct {
     App *app;
     char *dir;
     char *csv;
+    char *csv_before;   /* contents of the CSV before the same-file attempt */
+    gsize csv_before_len;
     int step;
+    int failed;         /* number of failed [check] lines */
 } Tour;
+
+/* One verifiable fact about the real GUI state, printed as a [check] line. */
+static void check(Tour *t, const char *name, gboolean ok, const char *detail)
+{
+    printf("[check] %-28s %s  %s\n", name, ok ? "PASS" : "FAIL", detail != NULL ? detail : "");
+    fflush(stdout);
+    if (!ok)
+        t->failed++;
+}
+
+static const char *banner_text(App *app)
+{
+    return gtk_label_get_text(GTK_LABEL(g_object_get_data(G_OBJECT(app->conv_banner), "label")));
+}
+
+static gboolean press(App *app, guint key, GdkModifierType mods)
+{
+    return gtk_accel_groups_activate(G_OBJECT(app->window), key, mods);
+}
 
 static void snapshot(Tour *t, const char *name)
 {
@@ -135,6 +160,74 @@ static gboolean tour_tick(gpointer data)
         break;
     case 15:
         snapshot(t, "15-demo-corrupted.png");
+        check(t, "corrupted file rejected", !app->bin_ok && strstr(app->bin_error, "truncated") != NULL,
+              app->bin_error);
+        /* same-file protection: the output path is the loaded CSV itself */
+        app_load_csv(app, t->csv);
+        g_file_get_contents(t->csv, &t->csv_before, &t->csv_before_len, NULL);
+        app_show_page(app, PAGE_CONVERT);
+        gtk_entry_set_text(GTK_ENTRY(app->conv_entry), t->csv);
+        gtk_button_clicked(GTK_BUTTON(app->btn_convert));
+        break;
+    case 16: {
+        snapshot(t, "16-same-file-refused.png");
+        char *after = NULL;
+        gsize after_len = 0;
+        g_file_get_contents(t->csv, &after, &after_len, NULL);
+        check(t, "same-file convert refused", strstr(banner_text(app), "must not be the input") != NULL,
+              banner_text(app));
+        check(t, "input CSV unchanged", t->csv_before != NULL && after != NULL && after_len == t->csv_before_len &&
+              memcmp(after, t->csv_before, after_len) == 0, NULL);
+        g_free(after);
+        /* a destination folder that does not exist */
+        gtk_entry_set_text(GTK_ENTRY(app->conv_entry), "/nonexistent-bytetable-dir/out.btbl");
+        gtk_button_clicked(GTK_BUTTON(app->btn_convert));
+        break;
+    }
+    case 17:
+        snapshot(t, "17-missing-folder.png");
+        check(t, "missing folder reported", strstr(banner_text(app), "Write failed") != NULL &&
+              strstr(banner_text(app), "left unchanged") != NULL, banner_text(app));
+        check(t, "no file in missing folder", !g_file_test("/nonexistent-bytetable-dir/out.btbl", G_FILE_TEST_EXISTS), NULL);
+        /* keyboard shortcuts through the window's real accelerator group */
+        press(app, GDK_KEY_5, GDK_CONTROL_MASK);
+        check(t, "Ctrl+5 shows Hex", g_strcmp0(gtk_stack_get_visible_child_name(GTK_STACK(app->stack)), "hex") == 0, NULL);
+        press(app, GDK_KEY_4, GDK_CONTROL_MASK);
+        check(t, "Ctrl+4 shows Reader", g_strcmp0(gtk_stack_get_visible_child_name(GTK_STACK(app->stack)), "reader") == 0, NULL);
+        press(app, GDK_KEY_1, GDK_CONTROL_MASK);
+        check(t, "Ctrl+1 shows Import", g_strcmp0(gtk_stack_get_visible_child_name(GTK_STACK(app->stack)), "import") == 0, NULL);
+        press(app, GDK_KEY_2, GDK_CONTROL_MASK);
+        check(t, "Ctrl+2 shows Schema", g_strcmp0(gtk_stack_get_visible_child_name(GTK_STACK(app->stack)), "schema") == 0, NULL);
+        press(app, GDK_KEY_F5, 0);
+        check(t, "F5 validates", app->val_state == VAL_OK, NULL);
+        press(app, GDK_KEY_3, GDK_CONTROL_MASK);
+        check(t, "Ctrl+3 shows Convert", g_strcmp0(gtk_stack_get_visible_child_name(GTK_STACK(app->stack)), "convert") == 0, NULL);
+        out = g_build_filename(t->dir, "shortcut-output.btbl", NULL);
+        gtk_entry_set_text(GTK_ENTRY(app->conv_entry), out);
+        press(app, GDK_KEY_Return, GDK_CONTROL_MASK);
+        check(t, "Ctrl+Enter converts", app->conv_done && g_file_test(out, G_FILE_TEST_EXISTS), NULL);
+        g_free(out);
+        break;
+    case 18: {
+        snapshot(t, "18-shortcuts.png");
+        /* clicking a problem moves focus to the type box of its column */
+        gtk_button_clicked(GTK_BUTTON(app->demo_btn[2])); /* demo: students_invalid.csv */
+        gtk_button_clicked(GTK_BUTTON(app->btn_validate));
+        GtkListBoxRow *row = gtk_list_box_get_row_at_index(GTK_LIST_BOX(app->val_list), 0);
+        int col = row != NULL ? GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "column")) : -1;
+        if (row != NULL)
+            g_signal_emit_by_name(app->val_list, "row-activated", row);
+        GtkWidget *focus = gtk_window_get_focus(GTK_WINDOW(app->window));
+        check(t, "problem click focuses column", col >= 0 && focus != NULL &&
+              (focus == app->sch_combo[col] || gtk_widget_is_ancestor(focus, app->sch_combo[col])), NULL);
+        break;
+    }
+    case 19:
+        snapshot(t, "19-problem-jump.png");
+        printf("[tour] checks failed: %d\n", t->failed);
+        if (t->failed > 0)
+            fprintf(stderr, "GUI checks failed: %d\n", t->failed);
+        g_free(t->csv_before);
         g_free(t->dir);
         g_free(t->csv);
         g_free(t);
