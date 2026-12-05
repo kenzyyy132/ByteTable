@@ -161,3 +161,15 @@ Note: intermediate commits are module snapshots; only the final state is expecte
   demo menu, full workflow, reader, hex, errors) with an empty Result column. Doing and recording it is
   the M3 task.
 - Audit changes are uncommitted: waiting for approval to commit.
+
+## 2026-12-06 — Final session: steps 4–5 complete (submission readiness)
+- Commits: 69606f4 fix (bt_same_file), 0c449c5 docs, 617decd screenshots/test plan/requirement status,
+  1751789 GUI Encode-step text fix. History before them untouched; nothing pushed, no remote.
+- Repo review: no credentials, e-mail or personal paths in tracked files; build outputs ignored;
+  screenshots retaken with a generic /tmp output path.
+- Final verification on committed HEAD from a fresh clone: all green (TEST_RESULTS.md).
+- Source export for the study guide: `BYTETABLE_FINAL_SOURCE.zip` in the Windows Downloads folder
+  (D:\), built from `git ls-files` + SOURCE_MAP.md + context file + final test log (not in the repo).
+- **Remaining (needs people, not code):** manual GUI checklist (M3); UI feedback from the owner;
+  push to a private GitHub repo (owner approval); D13–D15 (instructor/team); one-page summary format
+  (D14); the teammates' own tests, reviews and VIVA_PREPARATION growth.

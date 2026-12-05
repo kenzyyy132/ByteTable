@@ -129,3 +129,17 @@ Audit edge-case probe (50 CLI cases, see PROGRESS.md 2026-12-06): all as documen
 
 **Manual (not done yet):** file dialogs, drag and drop, keyboard shortcuts, window resizing →
 `docs/MANUAL_GUI_CHECKLIST.md`.
+
+## 2026-12-06 — Final verification on committed HEAD 1751789 (no patches)
+Same script as above, run on a clean working tree (0 uncommitted files):
+- `make clean && make`: 0 warnings, 0 errors. `make test`: 177/177, 24/24.
+- `make sanitize`: 177/177, 24/24, 0 sanitizer reports.
+- Valgrind (6 runs: run_tests + CLI convert/read/validate-invalid/read-corrupted/convert-sales): 0 errors,
+  all heap blocks freed in every run.
+- Demo datasets: valid 12 × 7 and 10000 × 8; invalid → exit 1, 7 errors; corrupted → exit 1, truncation
+  message; demo/students.btbl identical to a fresh conversion; make_demo.sh changes nothing.
+- Round trips byte-identical: students 672 → 717 B, sales_large 520962 → 395508 B.
+- GUI walkthrough 15/15, 0 GTK warnings at 1024×768, 1280×800, 1536×1024, 1920×1080.
+- GUI walkthrough under ASan + UBSan: 15/15, 0 reports (**leak detection off**, GUI leaks not verified).
+- Fresh `git clone` of HEAD: `make` 0 warnings, 177/177, 24/24, all 5 demo files present.
+- Still manual: `docs/MANUAL_GUI_CHECKLIST.md` (22 checks, not yet run).
