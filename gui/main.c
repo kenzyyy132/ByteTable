@@ -19,7 +19,7 @@ static void on_css_error(GtkCssProvider *p, GtkCssSection *section, GError *erro
 static void load_theme(void)
 {
     /* dark variant for everything GTK draws itself (file dialogs, menus) */
-    g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", TRUE, NULL);
+    g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", FALSE, NULL);
 
     GtkCssProvider *provider = gtk_css_provider_new();
     g_signal_connect(provider, "parsing-error", G_CALLBACK(on_css_error), NULL);

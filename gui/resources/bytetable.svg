@@ -1,10 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <!-- ByteTable mark: a tiny BTBL file. Top row = header, middle = schema, bottom = records, outlined cell = inspected byte. -->
-  <rect x="2" y="2" width="60" height="60" rx="12" fill="#131D2A" stroke="#283649" stroke-width="2"/>
-  <rect x="13" y="13" width="38" height="10" rx="2" fill="#35C9B4"/>
-  <rect x="13" y="27" width="17" height="10" rx="2" fill="#E9B65C"/>
-  <rect x="34" y="27" width="17" height="10" rx="2" fill="#E9B65C" fill-opacity=".55"/>
-  <rect x="13" y="41" width="10" height="10" rx="2" fill="#7BAAF7"/>
-  <rect x="27" y="41" width="10" height="10" rx="2" fill="#7BAAF7"/>
-  <rect x="42" y="42" width="8" height="8" rx="1.5" fill="none" stroke="#EEF2F7" stroke-width="2"/>
+  <!-- ByteTable mark: a tiny BTBL file on an ink tile. Top row = header (violet),
+       middle = schema (amber), bottom = records (teal), white outlined cell = inspected byte. -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#1D1E22"/>
+  <rect x="13" y="13" width="38" height="10" rx="2.5" fill="#8F74F0"/>
+  <rect x="13" y="27" width="17" height="10" rx="2.5" fill="#E0A23A"/>
+  <rect x="34" y="27" width="17" height="10" rx="2.5" fill="#E0A23A" fill-opacity=".5"/>
+  <rect x="13" y="41" width="10" height="10" rx="2.5" fill="#2FB89E"/>
+  <rect x="27" y="41" width="10" height="10" rx="2.5" fill="#2FB89E"/>
+  <rect x="42" y="42" width="8" height="8" rx="2" fill="none" stroke="#FFFFFF" stroke-width="2"/>
 </svg>
