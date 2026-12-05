@@ -70,3 +70,28 @@ Notes:
 - Run the walkthrough with `GDK_BACKEND=x11`. On Wayland, a window covered by other windows gets
   no frame callbacks, so page switches are not repainted and snapshots go stale.
 - Still manual: file chooser dialogs, drag and drop, keyboard shortcuts (not driven by the tour).
+
+## 2026-12-05 — Demo datasets and "Load demo dataset"
+Build: `make clean && make` 0 warnings. `make test`: 173/173 unit, 22/22 integration.
+`make sanitize`: 173/173, 22/22, no reports.
+
+Walkthrough now has 15 steps. Steps 12–15 press the demo menu items: sales orders, convert,
+students with errors + Validate, and the corrupted binary. Run with `bash tests/gui_tour.sh OUT WxH`:
+
+| Requested size | Steps | GTK warnings |
+|---|---|---|
+| 1024 × 768 | 15/15 | 0 |
+| 1280 × 800 | 15/15 | 0 |
+| 1536 × 1024 | 15/15 | 0 |
+| 1920 × 1080 | 15/15 | 0 |
+
+ASan + UBSan build of the GUI (leak check off): 15/15 steps, 0 sanitizer reports.
+
+Real values (GUI screenshots and CLI `info`):
+- `demo/students.csv` 672 B → `students.btbl` 717 B (header 12 + schema 56 + records 649), +45 B.
+- `demo/sales_large.csv` 520,962 B, 10,000 × 8 → BTBL 395,508 B (header 12 + schema 99 +
+  records 395,397), 75.9% of the CSV, −125,454 B.
+- `demo/students_invalid.csv`: "Validation failed: 7 problem(s)". The problems are on lines 3, 4, 5, 6, 7, 8 and 9,
+  the same 7 the CLI reports.
+- `demo/students_corrupted.btbl` (708 B): "truncated file: row 12, column 'level' is incomplete",
+  CLI exit code 1.

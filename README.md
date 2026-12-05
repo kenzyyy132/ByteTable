@@ -60,8 +60,14 @@ screen comes from the engine or from the real files on disk.
 
 Automated GUI smoke test (presses the real buttons, saves a PNG per step, then exits):
 ```bash
-GDK_BACKEND=x11 BYTETABLE_TOUR=/tmp/tour BYTETABLE_TOUR_SIZE=1280x800 ./build/bytetable-gui tests/fixtures/students.csv
+bash tests/gui_tour.sh /tmp/tour 1280x800
 ```
+
+## Demo datasets
+`demo/` holds ready-made files: a valid student CSV, a 10,000-row sales CSV (the binary is
+smaller here), an invalid CSV with 7 errors, a converted `.btbl` and a corrupted `.btbl`. In the
+GUI, use **Load demo dataset** in the sidebar. Schemas, expected results and a step-by-step test of
+the whole workflow are in [demo/README.md](demo/README.md).
 
 ## Rules and limits
 - Header row required; header names must equal the schema names in order.
@@ -76,8 +82,9 @@ GDK_BACKEND=x11 BYTETABLE_TOUR=/tmp/tour BYTETABLE_TOUR_SIZE=1280x800 ./build/by
 ```
 src/     engine: bt_error, io_util (POSIX I/O), schema, csv, table, validate, btbl_writer, btbl_reader
 cli/     command-line tool
-gui/     GTK 3 app: main.c (shell + theme), page_csv.c, page_binary.c
-tests/   CHECK()-based unit tests, integration.sh, fixtures/ (byte-exact CSV files)
+gui/     GTK 3 app: main.c (shell + theme), page_csv.c, page_binary.c, demo.c, tour.c
+tests/   CHECK()-based unit tests, integration.sh, gui_tour.sh, fixtures/ (byte-exact CSV files)
+demo/    demo datasets for the presentation (see demo/README.md)
 docs/    design, progress, tests, decisions
 ```
 

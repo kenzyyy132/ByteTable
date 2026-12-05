@@ -123,3 +123,13 @@ Note: intermediate commits are module snapshots; only the final state is expecte
 - Commits: f07fac3 design system, 386e4a3 shell, 76021fc CSV pages, 169108b reader + hex,
   4e62b90 walkthrough, + docs commit with screenshots (docs/screenshots/).
 - Next: manual check of dialogs / drag and drop / shortcuts (M3), push only after approval, D13–D15 pending.
+
+## 2026-12-05 — Demo datasets + "Load demo dataset" button (local commits, not pushed)
+- `demo/`: students.csv (valid, 12 rows), sales_large.csv (10,000 rows, the binary is smaller),
+  students_invalid.csv (7 deliberate errors), students.btbl (real conversion), students_corrupted.btbl
+  (last 9 bytes cut). `demo/make_demo.sh` regenerates the generated files with the real CLI.
+- `demo/README.md`: exact schemas, expected results, step-by-step GUI and CLI workflow test.
+- GUI: `gui/demo.c`, a "Load demo dataset" menu in the sidebar and on the empty Import page. CSV demos
+  load with their documented schema already applied.
+- `tests/gui_tour.sh`: one command for the GUI smoke test (now 15 steps). Results in TEST_RESULTS.md.
+- Next: user checks the demo flow by hand. Push only after approval. D13–D15 are still pending.
