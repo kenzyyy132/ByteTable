@@ -39,7 +39,7 @@ Without `--schema`, `convert` and `validate` use the suggested schema.
 Exit codes: `0` ok, `1` data error (CSV / validation / corrupted file), `2` usage, `3` I/O error.
 
 ## GUI
-Dark desktop app (GTK 3) on the same engine as the CLI. Sidebar workflow: **Import CSV** →
+Light desktop app (GTK 3) on the same engine as the CLI: neutral surfaces, ink buttons, one cobalt accent, and fixed colours for the three parts of a .btbl file (header violet, schema amber, records teal). Sidebar workflow: **Import CSV** →
 **Schema & validation** → **Convert**, then **Binary reader** and **Hex inspector**. Every number on
 screen comes from the engine or from the real files on disk.
 
