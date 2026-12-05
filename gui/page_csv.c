@@ -125,6 +125,9 @@ GtkWidget *page_import_new(App *app)
                                      browse);
     ui_add_class(zone, "dropzone");
     gtk_widget_set_size_request(zone, 520, -1);
+    GtkWidget *demo = demo_menu_button_new(app, "secondary", FALSE);
+    gtk_widget_set_halign(demo, GTK_ALIGN_CENTER);
+    gtk_box_pack_start(GTK_BOX(zone), demo, FALSE, FALSE, 0);
     gtk_stack_add_named(GTK_STACK(app->imp_stack), zone, "empty");
 
     /* after loading: file strip with real facts, then the preview table */
@@ -360,6 +363,23 @@ static void on_schema_changed(GtkComboBox *combo, gpointer data)
     refresh_column_checks(app);
     set_verdict(app, MSG_INFO, "Not validated", "The schema changed. Press Validate to check every record again.");
     app_refresh_meta(app);
+}
+
+/* Set the type combos from a schema text such as "id:int32,name:string".
+ * The names must match the CSV header (used by the demo datasets). */
+gboolean app_apply_schema_text(App *app, const char *text)
+{
+    BtSchema s;
+    BtError err;
+    if (!app->csv_loaded || bt_schema_parse(text, &s, &err) < 0 || s.column_count != app->sch_count)
+        return FALSE;
+    for (size_t c = 0; c < s.column_count; c++)
+        if (strcmp(s.columns[c].name, app->csv.rows[0].fields[c]) != 0)
+            return FALSE;
+    set_combos_from_schema(app, &s);
+    set_verdict(app, MSG_INFO, "Not validated", "The documented schema of this demo file is applied. "
+                "Press Validate (F5) to check every record.");
+    return TRUE;
 }
 
 static void on_suggest(GtkWidget *b, gpointer data)

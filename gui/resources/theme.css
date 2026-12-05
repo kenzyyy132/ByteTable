@@ -442,5 +442,16 @@ tooltip label { color: @bt_text; font-size: 12px; }
 label.status-seg.ok { color: @bt_ok; }
 label.status-seg.bad { color: @bt_err; }
 
+/* demo dataset menu */
+.bytetable button.demo-button { background-color: transparent; border: 1px dashed shade(@bt_border, 1.4); margin: 0 2px; }
+.bytetable button.demo-button label, .bytetable button.demo-button image { color: @bt_text2; }
+.bytetable button.demo-button:hover { background-color: alpha(@bt_accent, 0.08); border-color: alpha(@bt_accent, 0.6); }
+.bytetable button.demo-button:hover label, .bytetable button.demo-button:hover image { color: @bt_text; }
+.bytetable popover.demo-menu { background-color: @bt_raised; border: 1px solid @bt_border; border-radius: 6px; padding: 6px; }
+.bytetable button.demo-item { padding: 7px 10px; border-radius: 5px; background-color: transparent; border: none; }
+.bytetable button.demo-item:hover { background-color: alpha(@bt_accent, 0.12); }
+.demo-title { font-weight: 600; color: @bt_text; }
+.demo-desc { font-size: 12px; color: @bt_text2; }
+
 /* sidebar focus: a quiet accent ring instead of the generic one */
 .bytetable button.nav-item:focus { outline-color: alpha(@bt_accent, 0.55); outline-offset: -2px; }

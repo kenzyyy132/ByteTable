@@ -114,6 +114,27 @@ static gboolean tour_tick(gpointer data)
         break;
     case 11:
         snapshot(t, "11-hex-invalid.png");
+        gtk_button_clicked(GTK_BUTTON(app->demo_btn[1])); /* demo: sales_large.csv */
+        break;
+    case 12:
+        snapshot(t, "12-demo-sales-import.png");
+        app_show_page(app, PAGE_CONVERT);
+        out = g_build_filename(t->dir, "sales_large.btbl", NULL);
+        gtk_entry_set_text(GTK_ENTRY(app->conv_entry), out);
+        g_free(out);
+        gtk_button_clicked(GTK_BUTTON(app->btn_convert));
+        break;
+    case 13:
+        snapshot(t, "13-demo-sales-convert.png");
+        gtk_button_clicked(GTK_BUTTON(app->demo_btn[2])); /* demo: students_invalid.csv */
+        gtk_button_clicked(GTK_BUTTON(app->btn_validate));
+        break;
+    case 14:
+        snapshot(t, "14-demo-invalid.png");
+        gtk_button_clicked(GTK_BUTTON(app->demo_btn[4])); /* demo: students_corrupted.btbl */
+        break;
+    case 15:
+        snapshot(t, "15-demo-corrupted.png");
         g_free(t->dir);
         g_free(t->csv);
         g_free(t);

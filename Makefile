@@ -65,8 +65,9 @@ $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
-# GUI objects additionally need the GTK include paths.
-$(GUI_OBJ): CPPFLAGS += $(GTK_CFLAGS)
+# GUI objects additionally need the GTK include paths, and the absolute path
+# of the demo/ folder for "Load demo dataset".
+$(GUI_OBJ): CPPFLAGS += $(GTK_CFLAGS) -DBT_DEMO_DIR='"$(CURDIR)/demo"'
 
 # Static library = an archive of the engine's object files.
 $(LIB): $(LIB_OBJ)

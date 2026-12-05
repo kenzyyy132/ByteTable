@@ -194,9 +194,13 @@ static GtkWidget *build_sidebar(App *app)
     gtk_box_pack_start(GTK_BOX(side), nav_item(app, PAGE_READER, "bt-reader-symbolic", "Binary reader", "Ctrl+4"), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(side), nav_item(app, PAGE_HEX, "bt-hex-symbolic", "Hex inspector", "Ctrl+5"), FALSE, FALSE, 0);
 
+    GtkWidget *demo = demo_menu_button_new(app, "demo-button", TRUE);
+    gtk_widget_set_margin_bottom(demo, 14);
+
     char foot[96];
     snprintf(foot, sizeof foot, "Version %s, format BTBL v%d\nCSC4041 Project 63", bt_version(), BTBL_VERSION);
     gtk_box_pack_end(GTK_BOX(side), ui_label(foot, "sidebar-foot", 0), FALSE, FALSE, 0);
+    gtk_box_pack_end(GTK_BOX(side), demo, FALSE, FALSE, 0);
     return side;
 }
 

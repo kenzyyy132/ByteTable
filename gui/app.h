@@ -8,6 +8,7 @@
  *   ui.c           small reusable widgets (panels, notices, tables, ...)
  *   page_csv.c     Import, Schema & validation, Convert
  *   page_binary.c  Binary reader, Hex inspector
+ *   demo.c         "Load demo dataset" menu (files in demo/)
  *   tour.c         automated walkthrough used as a GUI smoke test
  *   resources/     theme.css (all colors and spacing), logo and icons */
 
@@ -25,6 +26,7 @@
 
 enum { PAGE_IMPORT, PAGE_SCHEMA, PAGE_CONVERT, PAGE_READER, PAGE_HEX, PAGE_COUNT };
 enum { STEP_SOURCE, STEP_VALIDATE, STEP_ENCODE, STEP_FILE, STEP_COUNT };
+#define DEMO_COUNT 5   /* files in demo/ offered by "Load demo dataset" */
 
 typedef enum { MSG_INFO, MSG_OK, MSG_ERROR } MsgKind;
 typedef enum { VAL_NONE, VAL_OK, VAL_FAIL } ValState;  /* last validation result */
@@ -86,6 +88,7 @@ typedef struct {
 
     /* buttons the automated walkthrough (tour.c) presses */
     GtkWidget *btn_suggest, *btn_validate, *btn_convert;
+    GtkWidget *demo_btn[DEMO_COUNT];   /* items of the sidebar demo menu */
 } App;
 
 /* main.c — shell */
@@ -129,6 +132,7 @@ GtkWidget *page_convert_new(App *app);
 void app_load_csv(App *app, const char *path);
 void app_open_csv_dialog(App *app);
 void convert_refresh_steps(App *app);
+gboolean app_apply_schema_text(App *app, const char *text);
 void csv_state_free(App *app);
 
 /* page_binary.c — Binary reader, Hex inspector */
@@ -139,6 +143,10 @@ void app_open_binary_dialog(App *app);
 size_t hex_record_offset(const App *app, size_t record);
 void hex_select_byte(App *app, size_t offset);
 void bin_state_free(App *app);
+
+/* demo.c — prepared example files */
+void demo_load(App *app, int index);
+GtkWidget *demo_menu_button_new(App *app, const char *cls, gboolean remember);
 
 /* tour.c — automated GUI walkthrough: presses the real buttons and saves a
  * PNG of the window after each step (GUI smoke test). */
