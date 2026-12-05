@@ -617,8 +617,11 @@ void convert_refresh_steps(App *app)
     }
 
     if (app->conv_done) {
+        /* short text: the exact byte counts are in the "Size on disk" panel below */
+        char *rec = ui_size_text(app->conv_layout.records_size);
         size = ui_size_text(app->conv_bin_size);
-        snprintf(buf, sizeof buf, "%zu bytes of records, %s total", app->conv_layout.records_size, size);
+        snprintf(buf, sizeof buf, "records %s, file %s", rec, size);
+        g_free(rec);
         g_free(size);
         set_step(app, STEP_ENCODE, "done", buf);
         base = g_path_get_basename(app->conv_out_path);
