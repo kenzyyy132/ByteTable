@@ -9,7 +9,9 @@
 
 /* ---------------- theme: navy / slate / white / muted teal ---------------- */
 
-static const char *APP_CSS =
+/* Split into several strings: ISO C only guarantees string literals up to
+ * 4095 characters. load_css() joins them. */
+static const char *APP_CSS[] = {
     "* { font-family: 'Inter', 'Ubuntu', 'Cantarell', 'DejaVu Sans', sans-serif; }\n"
     "window.bytetable { background-color: #F3F5F8; color: #1E293B; }\n"
     ".content { background-color: #F3F5F8; }\n"
@@ -48,6 +50,7 @@ static const char *APP_CSS =
     ".stat-sub { color: #94A3B8; font-size: 11px; }\n"
     ".stat-icon { color: #2A9D8F; background-color: #E6F4F2; border-radius: 9px;"
     "  min-width: 34px; min-height: 34px; }\n"
+    ,
     /* buttons and inputs */
     "button.primary { background-image: none; background-color: #2A9D8F; color: #FFFFFF;"
     "  border: none; border-radius: 8px; padding: 7px 16px; box-shadow: none; text-shadow: none; }\n"
@@ -71,6 +74,7 @@ static const char *APP_CSS =
     "  box-shadow: none; padding: 6px 10px; }\n"
     "treeview header button label { font-weight: 700; color: #334155; }\n"
     "scrolledwindow.table-frame { border: 1px solid #E2E8F0; border-radius: 8px; }\n"
+    ,
     /* banners */
     ".banner { border-radius: 10px; padding: 11px 14px; }\n"
     ".banner label { font-weight: 600; }\n"
@@ -91,6 +95,7 @@ static const char *APP_CSS =
     "  font-size: 11px; font-weight: 800; }\n"
     ".count-badge { background-color: #EEF2F7; color: #334155; border-radius: 10px; padding: 1px 9px;"
     "  font-size: 11px; font-weight: 800; }\n"
+    ,
     /* chips */
     ".chip { border-radius: 14px; padding: 4px 11px; font-size: 12px; font-weight: 600; }\n"
     ".chip-int { background-color: #E6F4F2; color: #1F6F66; }\n"
@@ -110,16 +115,20 @@ static const char *APP_CSS =
     ".statusbar label { color: #334155; }\n"
     ".status-ok image, .status-ok label { color: #1F6F66; }\n"
     ".status-error image, .status-error label { color: #9B2C2C; }\n"
-    ".status-info image { color: #64748B; }\n";
+    ".status-info image { color: #64748B; }\n",
+    NULL
+};
 
 static void load_css(void)
 {
     GtkCssProvider *provider = gtk_css_provider_new();
     GError *error = NULL;
-    if (!gtk_css_provider_load_from_data(provider, APP_CSS, -1, &error)) {
+    char *css = g_strjoinv("", (char **)APP_CSS); /* one string, freed below */
+    if (!gtk_css_provider_load_from_data(provider, css, -1, &error)) {
         g_warning("theme CSS error: %s", error->message);
         g_error_free(error);
     }
+    g_free(css);
     gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),
                                               GTK_STYLE_PROVIDER(provider),
                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);

@@ -196,7 +196,7 @@ static void show_errors(App *app)
 /* Validate the loaded CSV with the schema from the UI. Returns TRUE if valid. */
 static gboolean app_validate(App *app)
 {
-    char msg[256];
+    char msg[320]; /* room for a prefix + a full BtError message (256) */
     if (!app->csv_loaded) {
         app_status(app, MSG_ERROR, "Load a CSV file first.");
         return FALSE;
