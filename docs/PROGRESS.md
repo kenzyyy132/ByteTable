@@ -94,7 +94,7 @@ Note: intermediate commits are module snapshots; only the final state is expecte
 **Pending decisions:** push to a private GitHub repo (needs user approval), D13–D15 (instructor).
 
 ## 2026-12-05 — Environment verified, project migrated, first real build
-- WSL2 Ubuntu-24.04 VERSION 2, user kenzy, DISPLAY=:0 WAYLAND=wayland-0 (WSLg OK).
+- WSL2 Ubuntu-24.04 VERSION 2, normal (non-root) user, DISPLAY=:0 WAYLAND=wayland-0 (WSLg OK).
 - Migrated with `cp -a` to `~/bytetable`; `diff -r` identical; 14 commits preserved; git config fixed (filemode true, ignorecase false); file modes normalized to 644/755 (tree clean afterwards). Repo-local git identity copied from the Windows identity (same person).
 - **Build/test results (real):** see docs/TEST_RESULTS.md — 0 warnings core; GUI 2 warnings fixed (commit 6981142); 173/173 unit, 22/22 integration, ASan/UBSan clean, Valgrind 0 errors 0 leaks.
 - **Work location from now on: `~/bytetable` only** (the D: copy is the old snapshot; do not edit it).
@@ -200,3 +200,13 @@ Note: intermediate commits are module snapshots; only the final state is expecte
 - GTK 3 limits: no backdrop blur (translucent gradients instead).
 - Verification of the committed branch from a fresh clone: all green (TEST_RESULTS.md).
 - **Waiting:** owner picks a design to merge; manual GUI checklist; push approval; D13–D15.
+
+## 2026-12-06 — Release: premium design approved and merged
+- Owner approved `redesign-premium` (1baa0fd); design frozen. Four GUI walkthrough steps with 13
+  `[check]` assertions added (b82cbb0); `main` fast-forwarded to it, backup branches kept.
+- Final verification of `main` from a fresh clone: all green (TEST_RESULTS.md).
+- Private GitHub repository: https://github.com/kenzyyy132/ByteTable (only `main` pushed).
+- `docs/TEAM_TASKS.md`: M1 / M2 / M3 instructions; their work is done by them, in their own PRs.
+- **Still open (people, not code):** hand checks in MANUAL_GUI_CHECKLIST.md; teammate tests,
+  reviews and pull requests; D13 (team size), D14 (one-page summary vs report), D15 (AI
+  disclosure) with the instructor; one-page summary and team form once their format is known.

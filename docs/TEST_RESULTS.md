@@ -4,7 +4,7 @@ Only actually executed results are recorded here.
 
 ## 2026-12-05 — first real build and test run
 Environment: WSL2, Ubuntu 24.04, GCC 13.3.0, GNU Make 4.3, Valgrind 3.22.0, GTK 3.24.41.
-User `kenzy` (not root, so the permission-denied test T-IO-02 really ran).
+Normal user, not root (so the permission-denied test T-IO-02 really ran).
 
 | Command | Result |
 |---|---|
@@ -171,3 +171,18 @@ Same verification script; the clean clone checks out `redesign-premium`:
 - Same-file protection: covered by IT-19 (CLI) and test_io.c; the GUI check in `on_convert` is
   unchanged code but is not exercised by the automated walkthrough (manual checklist item).
 - Still manual: `docs/MANUAL_GUI_CHECKLIST.md` (22 checks, not yet run).
+
+## 2026-12-06 — Final release: `main` at b82cbb0 (approved premium design, no patches)
+`redesign-premium` was approved and fast-forwarded into `main` (history unchanged).
+- `make clean && make`: 0 warnings, 0 errors. `make test`: 177/177, 24/24.
+- `make sanitize`: 177/177, 24/24, 0 sanitizer reports.
+- Valgrind (6 runs): 0 errors, all heap blocks freed in every run.
+- Demo datasets and round trips: as before (672 → 717 B, 520962 → 395508 B, byte-identical).
+- GUI walkthrough: 19/19 steps, **13/13 `[check]` assertions**, 0 GTK warnings at 1024×768,
+  1280×800, 1536×1024, 1920×1080. The checks cover same-file refusal (input CSV byte-identical
+  afterwards), a missing destination folder, Ctrl+1…5, F5, Ctrl+Enter and the problem-click jump.
+- Same walkthrough under ASan + UBSan: 19/19 steps, 13/13 checks, 0 reports
+  (**leak detection off**: GTK keeps global allocations, so GUI leaks are not verified).
+- Fresh `git clone` of `main`: `make` 0 warnings, 177/177, 24/24, all 5 demo files present.
+- Hand checks still open in `docs/MANUAL_GUI_CHECKLIST.md`: file dialogs, drag and drop, mouse
+  resizing, maximize/restore, Tab focus (rows marked AUTO were verified only by the walkthrough).

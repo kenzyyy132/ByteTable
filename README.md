@@ -107,3 +107,4 @@ docs/    design, progress, tests, decisions
 [ARCHITECTURE](docs/ARCHITECTURE.md) · [BINARY_FORMAT](docs/BINARY_FORMAT.md) · [COURSE_CONCEPTS](docs/COURSE_CONCEPTS.md) ·
 [TEST_PLAN](docs/TEST_PLAN.md) · [TEST_RESULTS](docs/TEST_RESULTS.md) · [DECISIONS](docs/DECISIONS.md) ·
 [SETUP](docs/SETUP.md) · [GIT_WORKFLOW](docs/GIT_WORKFLOW.md) · [VIVA_PREPARATION](docs/VIVA_PREPARATION.md)
+- `docs/TEAM_TASKS.md`: what each team member checks, reviews and adds, by pull request.
