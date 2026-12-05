@@ -23,3 +23,23 @@ User `kenzy` (not root, so the permission-denied test T-IO-02 really ran).
 | IT-17 generated: 100000 rows `id,name,score`, ids up to 9 digits | 2,702,665 | 1,988,924 | 73.6% (smaller: long numbers become 4 bytes) |
 
 The binary file is not always smaller; it depends on the data (see BINARY_FORMAT.md).
+
+## 2026-12-05 — GUI walkthrough (T-GUI-01, automated part)
+Command: `BYTETABLE_TOUR=/tmp/tour ./build/bytetable-gui tests/fixtures/students.csv`
+(real buttons pressed via `gtk_button_clicked`; status text printed per step; PNGs inspected by eye).
+
+| Step | Action | Status bar (real output) | Result |
+|---|---|---|---|
+| 1 | Import page | Loaded tests/fixtures/students.csv: 4 records × 4 columns. | PASS |
+| 2 | Validate (suggested types) | Validation passed: 4 records. | PASS |
+| 3 | Set column 2 to int32, Validate | Validation failed: 4 problem(s). | PASS (expected failure, errors listed) |
+| 4 | Convert while invalid | still "Validation failed" — no file written | PASS (refused) |
+| 5 | Suggest types, Convert | Converted 4 records → /tmp/tour/tour-output.btbl | PASS (144 bytes) |
+| 6 | Open in Binary Reader | Opened …: 4 records decoded. | PASS |
+| 7 | Hex Viewer, inspect record 2 | offset 0x3d: 66 00 00 00 = 102, "Mona", "Giza", 55 00 00 00 = 85 | PASS |
+| 8 | Open the CSV as a binary | not a valid BTBL file: not a ByteTable file (bad magic bytes) | PASS (error banner, stats "—") |
+| 9 | Hex Viewer on invalid file | raw bytes shown, no layout colors, inspector disabled | PASS |
+
+Same walkthrough under ASan+UBSan (`build-san/bytetable-gui`, leak detection off because of GTK internals):
+9/9 steps, **no AddressSanitizer or UBSan reports**.
+Not covered by automation (manual test still needed): the file chooser dialogs (Open / Save as), window resizing.

@@ -44,6 +44,11 @@ with line numbers) → **Convert** (safe save, real on-disk sizes, read-back che
 (decoded table from the `.btbl` alone) → **Hex Viewer** (colored header/schema/records and a record
 inspector that shows little-endian bytes → values). `./build/bytetable-gui file.csv` opens a file directly.
 
+Automated GUI smoke test (presses the real buttons, saves a PNG per step, then exits):
+```bash
+BYTETABLE_TOUR=/tmp/tour ./build/bytetable-gui tests/fixtures/students.csv
+```
+
 ## Rules and limits
 - Header row required; header names must equal the schema names in order.
 - Types: `int32` (optional sign + digits, range checked, empty is an error) and `string` (0–65535 bytes).

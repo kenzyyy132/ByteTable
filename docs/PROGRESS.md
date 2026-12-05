@@ -99,3 +99,10 @@ Note: intermediate commits are module snapshots; only the final state is expecte
 - **Build/test results (real):** see docs/TEST_RESULTS.md — 0 warnings core; GUI 2 warnings fixed (commit 6981142); 173/173 unit, 22/22 integration, ASan/UBSan clean, Valgrind 0 errors 0 leaks.
 - **Work location from now on: `~/bytetable` only** (the D: copy is the old snapshot; do not edit it).
 - Next: GUI run + automated GUI walkthrough with screenshots, design polish.
+
+## 2026-12-05 — GUI verified and polished
+- Automated walkthrough `gui/tour.c` (env `BYTETABLE_TOUR`): 9/9 steps pass, also under ASan/UBSan — details in TEST_RESULTS.md.
+- Polish from screenshots: table values no longer cut, chips natural width, hex page vertical layout without sideways scroll, inspected record auto-scrolled into view, inspector messages not truncated.
+- After the changes: `make test` 173/173 + 22/22, `make sanitize` clean, GUI build 0 warnings.
+- Commit: 9731f80 `gui: automated walkthrough (BYTETABLE_TOUR) and layout fixes`.
+- Still manual: file chooser dialogs (M3 checklist).
