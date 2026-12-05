@@ -1,0 +1,13 @@
+student_id,name,faculty,city,level,credits,score
+2023001,Ahmed Hassan,Engineering,Cairo,3,98,87
+2023002,Mona Abdelrahman,Computer Science,Giza,2,64,92
+2023003,Omar Khaled,Pharmacy,Alexandria,4,132,78
+2023004,سلمى مصطفى,Business,Mansoura,1,30,95
+2023005,Youssef Adel,Engineering,"New Cairo, Cairo",3,101,69
+2023006,Nour El-Din Samir,Computer Science,Tanta,2,66,88
+2023007,Laila Fathy,Dentistry,Zagazig,5,160,91
+2023008,Karim Mostafa,Business,Port Said,1,28,74
+2023009,"Hana ""Hanoon"" Ibrahim",Pharmacy,Ismailia,3,97,83
+2023010,Mahmoud Tarek,Engineering,Asyut,4,129,58
+2023011,Farida Wael,Computer Science,Luxor,1,32,99
+2023012,Ziad Ashraf,Dentistry,Aswan,2,61,80

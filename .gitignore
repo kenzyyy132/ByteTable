@@ -9,6 +9,11 @@ build-san/
 *.tmp
 tests/tmp/
 
+# Binary files you create from the demo CSVs (only the two demo .btbl files are kept)
+/demo/*.btbl
+!/demo/students.btbl
+!/demo/students_corrupted.btbl
+
 # Editor / OS files
 .vscode/
 *.swp

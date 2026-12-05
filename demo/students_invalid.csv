@@ -1,0 +1,9 @@
+student_id,name,faculty,city,level,credits,score
+2023101,Rana Hesham,Engineering,Cairo,3,95,84
+2023102,Tamer Nabil,Computer Science,Giza,two,64,77
+2023103,Dina Magdy,Pharmacy,Alexandria,4,132,A+
+2023104,Hossam Gamal,Business,Mansoura,1,3000000000,90
+2023105,Aya Samy,Engineering,Tanta,2,70
+2023106,Sherif Lotfy,Dentistry,Zagazig,5,158,88,extra
+2023107,Malak Reda,Computer Science,Luxor,,40,93
+2023108,Adham Sobhy,Business,Port Said,1,29,12.5
