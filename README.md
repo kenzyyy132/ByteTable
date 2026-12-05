@@ -51,6 +51,10 @@ screen comes from the engine or from the real files on disk.
 |---|---|
 | ![Reader](docs/screenshots/5-binary-reader.png) | ![Hex](docs/screenshots/6-hex-inspector.png) |
 
+Larger demo dataset (10,000 rows): here the binary file is smaller than the CSV.
+
+![Sales demo convert](docs/screenshots/7-demo-sales-convert.png)
+
 - Open files with the buttons, `Ctrl+O` (CSV) / `Ctrl+Shift+O` (.btbl), drag and drop, or
   `./build/bytetable-gui file.csv`. `Ctrl+1..5` switch pages, `F5` validates, `Ctrl+Enter` converts.
 - Hex inspector: click any byte to see which header / schema / record field it encodes.

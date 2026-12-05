@@ -5,7 +5,7 @@ build-san/
 *.d
 *.a
 
-# Temporary files created by tests or by safe_write_file() (*.tmp)
+# Temporary files created by tests or by bt_write_file_atomic() (*.tmp)
 *.tmp
 tests/tmp/
 

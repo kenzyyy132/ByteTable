@@ -1,7 +1,8 @@
-# Test Plan (planned, no tests executed yet)
+# Test Plan
 
-Every test, once implemented, is recorded in TEST_RESULTS.md with: ID, purpose, input,
-expected, actual, PASS/FAIL, function, concept. Tests run with `make test` and again
+All cases below are implemented: unit checks in `tests/test_*.c`, CLI tests in
+`tests/integration.sh` (IT-01..IT-19), GUI walkthrough in `gui/tour.c` (`tests/gui_tour.sh`).
+Actual results are recorded in TEST_RESULTS.md. Tests run with `make test` and again
 under `make sanitize` (ASan + UBSan). Sanitizers only check code paths that actually ran.
 
 | ID | Area | Case | Expected |
@@ -30,6 +31,8 @@ under `make sanitize` (ASan + UBSan). Sanitizers only check code paths that actu
 | T-IO-01 | io | missing input file | ENOENT message |
 | T-IO-02 | io | permission-denied input (chmod 000 in /tmp, non-root) | EACCES message |
 | T-IO-03 | io | failed conversion keeps existing output file unchanged | unchanged |
+| T-IO-04 | io | output path is the input CSV (`a.csv`, `./a.csv`): `bt_same_file`, IT-19 | refused (exit 2), CSV unchanged |
 | T-BIG-01 | perf | generated 100k-row CSV | converts, round-trips |
 | T-CLI-01 | cli | usage errors and exit codes | correct codes |
-| T-GUI-01 | gui | manual checklist: open, edit schema, convert, read, error shown | recorded honestly |
+| T-GUI-01 | gui | manual checklist `docs/MANUAL_GUI_CHECKLIST.md` (dialogs, drag and drop, shortcuts, resizing, workflow, errors) | recorded honestly |
+| T-GUI-02 | gui | automated walkthrough, 15 steps, 4 window sizes (`bash tests/gui_tour.sh OUT WxH`) | all steps, 0 GTK warnings |

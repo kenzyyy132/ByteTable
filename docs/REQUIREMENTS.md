@@ -43,6 +43,20 @@ Legend: **OFF** = official (catalog / instructor), **CORE** = our proposed must-
 - OPT-4 FLOAT64 type (needs NaN/precision policy)
 - OPT-5 BOOL type
 
+## Status (2026-12-06, checked against the code and tests)
+| Requirement | Status |
+|---|---|
+| OFF-1..3, CORE-1..10 | Met. Engine + CLI; tests in TEST_PLAN.md, results in TEST_RESULTS.md |
+| OFF-4 | Met: README, `demo/` sample data, `tests/fixtures/` |
+| OFF-5 | Met: every error has a code, line and column; CLI exit codes 0/1/2/3 |
+| OFF-6, CORE-12 | Met: 177 unit checks, 24 integration tests, sanitizers, Valgrind |
+| OFF-7, CORE-11 | Met: GTK 3 GUI on the real engine; automated walkthrough; manual checklist pending (T-GUI-01) |
+| OFF-8 | Met: limitations in README; clean-clone build verified |
+| OPT-1..3 | Done: hex inspector, type suggestion, Valgrind. OPT-4/5 not done (out of scope) |
+| OFF-9 | Pending: local history only; push to GitHub needs the owner's approval |
+| OFF-10, OFF-12, OFF-13 | Pending instructor decisions (D13, D14) |
+| AI disclosure | Pending team/instructor decision (D15) |
+
 ## Limits and non-goals
 CSV input max 64 MiB (D5); max 2^32−1 rows; no NULL values (empty INT32 = error); no custom
 delimiters; no compression, encryption, indexing or querying; not a database engine; no networking or threads.
