@@ -55,6 +55,10 @@ Larger demo dataset (10,000 rows): here the binary file is smaller than the CSV.
 
 ![Sales demo convert](docs/screenshots/7-demo-sales-convert.png)
 
+| Valid schema | Invalid demo (7 errors) | Corrupted .btbl |
+|---|---|---|
+| ![Valid](docs/screenshots/8-schema-valid.png) | ![Invalid](docs/screenshots/9-demo-invalid-7-errors.png) | ![Corrupted](docs/screenshots/10-corrupted-file.png) |
+
 - Open files with the buttons, `Ctrl+O` (CSV) / `Ctrl+Shift+O` (.btbl), drag and drop, or
   `./build/bytetable-gui file.csv`. `Ctrl+1..5` switch pages, `F5` validates, `Ctrl+Enter` converts.
 - Hex inspector: click any byte to see which header / schema / record field it encodes.
