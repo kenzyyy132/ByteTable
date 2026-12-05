@@ -864,6 +864,7 @@ GtkWidget *page_hex_new(App *app)
     gtk_flow_box_set_column_spacing(GTK_FLOW_BOX(app->hex_legend), 16);
     gtk_flow_box_set_row_spacing(GTK_FLOW_BOX(app->hex_legend), 4);
     gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(app->hex_legend), 5);
+    gtk_flow_box_set_min_children_per_line(GTK_FLOW_BOX(app->hex_legend), 3);
     gtk_widget_set_halign(app->hex_legend, GTK_ALIGN_START); /* keep the items together */
     gtk_box_pack_start(GTK_BOX(dump), app->hex_legend, FALSE, FALSE, 0);
     GtkWidget *bar_wrap = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
