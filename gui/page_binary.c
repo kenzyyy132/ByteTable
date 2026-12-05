@@ -65,6 +65,7 @@ static void refresh_reader(App *app)
         char *text = g_strdup_printf("%s  ·  %s", s->columns[c].name, bt_type_name(s->columns[c].type));
         char *safe = g_utf8_make_valid(text, -1);
         GtkWidget *chip = ui_label(safe, "chip", 0.5);
+        gtk_widget_set_halign(chip, GTK_ALIGN_START); /* keep the chip as wide as its text */
         ui_add_class(chip, s->columns[c].type == BT_TYPE_INT32 ? "chip-int" : "chip-str");
         gtk_flow_box_insert(GTK_FLOW_BOX(app->rd_chips), chip, -1);
         g_free(safe);
@@ -227,6 +228,25 @@ static const char *byte_region(const App *app, size_t off, size_t *row, size_t *
     return (*row % 2 == 0) ? "rec0" : "rec1";
 }
 
+/* Scroll the hex view vertically so the inspected record is visible, and keep
+ * it at the left edge (a 16-byte line always fits, so never scroll sideways). */
+static gboolean scroll_hex_to_record(gpointer data)
+{
+    App *app = data;
+    GtkTextView *view = GTK_TEXT_VIEW(app->hex_view);
+    GtkTextMark *mark = gtk_text_buffer_get_mark(gtk_text_view_get_buffer(view), "insp");
+    if (mark != NULL && app->bin_ok && app->bin.row_count > 0) {
+        GtkTextIter it;
+        int y, h;
+        gtk_text_buffer_get_iter_at_mark(gtk_text_view_get_buffer(view), &it, mark);
+        gtk_text_view_get_line_yrange(view, &it, &y, &h);
+        gtk_adjustment_set_value(gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(view)),
+                                 y > 2 * h ? y - 2 * h : 0);
+    }
+    gtk_adjustment_set_value(gtk_scrollable_get_hadjustment(GTK_SCROLLABLE(view)), 0);
+    return G_SOURCE_REMOVE;
+}
+
 static size_t inspected_row(const App *app)
 {
     return (size_t)gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(app->hex_spin)) - 1;
@@ -301,8 +321,8 @@ static void refresh_hex(App *app)
         g_strlcat(note, "  ·  not a valid BTBL file, no layout colors", sizeof note);
     gtk_label_set_text(GTK_LABEL(app->hex_note), note);
 
-    if (mark_set)
-        gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(app->hex_view), mark, 0.05, TRUE, 0.0, 0.2);
+    /* scroll after GTK has laid out the new text (idle callback) */
+    g_idle_add_full(G_PRIORITY_LOW, scroll_hex_to_record, app, NULL);
 }
 
 static void grid_cell(GtkWidget *grid, int col, int row, const char *text, const char *cls)
@@ -311,10 +331,12 @@ static void grid_cell(GtkWidget *grid, int col, int row, const char *text, const
     GtkWidget *l = ui_label(safe, cls, 0);
     g_free(safe);
     gtk_label_set_selectable(GTK_LABEL(l), TRUE);
-    gtk_label_set_ellipsize(GTK_LABEL(l), PANGO_ELLIPSIZE_END);
-    gtk_label_set_max_width_chars(GTK_LABEL(l), 30);
-    if (cls != NULL && strcmp(cls, "insp-head") != 0)
+    /* only data cells are shortened; headers and messages are shown in full */
+    if (cls == NULL || (strcmp(cls, "insp-head") != 0 && strcmp(cls, "muted") != 0)) {
+        gtk_label_set_ellipsize(GTK_LABEL(l), PANGO_ELLIPSIZE_END);
+        gtk_label_set_max_width_chars(GTK_LABEL(l), 30);
         ui_add_class(l, "insp-cell");
+    }
     gtk_grid_attach(GTK_GRID(grid), l, col, row, 1, 1);
 }
 
@@ -411,7 +433,8 @@ GtkWidget *page_hex_new(App *app)
                                       open),
                        FALSE, FALSE, 0);
 
-    GtkWidget *cols = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
+    /* bytes on top (full width, so a 16-byte line always fits), inspector below */
+    GtkWidget *cols = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
 
     GtkWidget *extra;
     GtkWidget *bytes_card = ui_card("Bytes", &extra);
@@ -446,6 +469,8 @@ GtkWidget *page_hex_new(App *app)
     gtk_text_buffer_create_tag(buf, "rec1", "foreground", "#93C5FD", NULL);
     gtk_text_buffer_create_tag(buf, "insp", "background", "#3B4B66", "weight", PANGO_WEIGHT_BOLD, NULL);
     GtkWidget *scroll = gtk_scrolled_window_new(NULL, NULL);
+    /* never scroll sideways: the card is always wide enough for a full 16-byte line */
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     ui_add_class(scroll, "hex-frame");
     gtk_container_add(GTK_CONTAINER(scroll), app->hex_view);
     gtk_box_pack_start(GTK_BOX(bytes_card), scroll, TRUE, TRUE, 0);
@@ -453,16 +478,17 @@ GtkWidget *page_hex_new(App *app)
 
     GtkWidget *spin_box;
     GtkWidget *insp_card = ui_card("Record inspector", &spin_box);
-    gtk_widget_set_size_request(insp_card, 470, -1);
+    gtk_widget_set_size_request(insp_card, -1, 290);
     gtk_box_pack_start(GTK_BOX(spin_box), ui_label("Record", "muted", 1), FALSE, FALSE, 0);
     app->hex_spin = gtk_spin_button_new_with_range(1, 1, 1);
+    gtk_entry_set_width_chars(GTK_ENTRY(app->hex_spin), 5);
     gtk_widget_set_sensitive(app->hex_spin, FALSE);
     g_signal_connect(app->hex_spin, "value-changed", G_CALLBACK(on_spin_changed), app);
     gtk_box_pack_start(GTK_BOX(spin_box), app->hex_spin, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(insp_card),
-                       ui_label("INT32 is stored least-significant byte first: 65 00 00 00 is 0x00000065 = 101. "
-                                "A STRING is a 2-byte length, then its bytes (no '\\0').", "muted", 0),
-                       FALSE, FALSE, 0);
+    GtkWidget *explain = ui_label("INT32 is stored least-significant byte first: 65 00 00 00 is 0x00000065 = 101. "
+                                  "A STRING is a 2-byte length, then its bytes (no '\\0').", "muted", 0);
+    gtk_label_set_line_wrap(GTK_LABEL(explain), TRUE);
+    gtk_box_pack_start(GTK_BOX(insp_card), explain, FALSE, FALSE, 0);
     GtkWidget *insp_scroll = gtk_scrolled_window_new(NULL, NULL);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(insp_scroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
     app->hex_grid = gtk_grid_new();

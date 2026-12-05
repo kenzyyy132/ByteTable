@@ -268,7 +268,7 @@ static void rebuild_schema(App *app)
 
     for (size_t c = 0; c < header->count; c++) {
         GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
-        char idx[16];
+        char idx[24];   /* room for any size_t value */
         snprintf(idx, sizeof idx, "%zu", c + 1);
         GtkWidget *badge = ui_label(idx, "col-index", 0.5);
         gtk_widget_set_valign(badge, GTK_ALIGN_CENTER);
@@ -332,6 +332,8 @@ GtkWidget *page_schema_new(App *app)
     g_signal_connect(validate, "clicked", G_CALLBACK(on_validate), app);
     gtk_box_pack_start(GTK_BOX(actions), suggest, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(actions), validate, FALSE, FALSE, 0);
+    app->btn_suggest = suggest;
+    app->btn_validate = validate;
     gtk_box_pack_start(GTK_BOX(page),
                        ui_page_header("Schema & Validation",
                                       "Column names come from the CSV header. Pick a type for each column, then validate every record.",
@@ -635,6 +637,7 @@ GtkWidget *page_convert_new(App *app)
     gtk_box_pack_start(GTK_BOX(row), browse, FALSE, FALSE, 0);
     GtkWidget *convert = ui_button("emblem-synchronizing-symbolic", "Convert", "primary");
     g_signal_connect(convert, "clicked", G_CALLBACK(on_convert), app);
+    app->btn_convert = convert;
     gtk_box_pack_start(GTK_BOX(row), convert, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(out_card), row, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(out_card),

@@ -314,7 +314,7 @@ GtkListStore *ui_table_store(GtkWidget *view, size_t ncols, char **titles)
         if (i == 0) {
             g_object_set(r, "foreground", "#94A3B8", "xalign", 1.0, NULL);
         } else {
-            g_object_set(r, "ellipsize", PANGO_ELLIPSIZE_END, "width-chars", 8, NULL);
+            /* columns are as wide as their text, up to 360 px (longer text is clipped) */
             gtk_tree_view_column_set_min_width(col, 80);
             gtk_tree_view_column_set_max_width(col, 360);
         }
@@ -533,6 +533,10 @@ int main(int argc, char *argv[])
             app_load_csv(app, argv[1]);
         }
     }
+    /* Optional automated walkthrough for testing (see tour.c). */
+    const char *tour_dir = g_getenv("BYTETABLE_TOUR");
+    if (tour_dir != NULL && app->csv_loaded)
+        tour_start(app, tour_dir);
 
     gtk_main();
 

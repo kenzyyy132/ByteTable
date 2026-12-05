@@ -63,6 +63,9 @@ typedef struct {
               *rd_chips, *rd_preview, *rd_note;
     /* hex page */
     GtkWidget *hex_view, *hex_path, *hex_note, *hex_spin, *hex_grid;
+
+    /* buttons the automated walkthrough (tour.c) presses */
+    GtkWidget *btn_suggest, *btn_validate, *btn_convert;
 } App;
 
 /* main.c — shell and shared widgets */
@@ -97,5 +100,9 @@ GtkWidget *page_reader_new(App *app);
 GtkWidget *page_hex_new(App *app);
 void app_open_binary(App *app, const char *path);
 void bin_state_free(App *app);
+
+/* tour.c — automated GUI walkthrough that presses the real buttons and saves
+ * a PNG of the window after each step (GUI smoke test). */
+void tour_start(App *app, const char *out_dir);
 
 #endif /* GUI_APP_H */
