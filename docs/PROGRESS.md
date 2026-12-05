@@ -173,3 +173,15 @@ Note: intermediate commits are module snapshots; only the final state is expecte
 - **Remaining (needs people, not code):** manual GUI checklist (M3); UI feedback from the owner;
   push to a private GitHub repo (owner approval); D13–D15 (instructor/team); one-page summary format
   (D14); the teammates' own tests, reviews and VIVA_PREPARATION growth.
+
+## 2026-12-06 — Light redesign on branch `redesign-light` (not merged)
+- New light "instrument" look: neutral surfaces, ink buttons, one cobalt accent; header / schema /
+  records keep fixed colours (violet / amber / teal) in the hex view, layout bars and the new logo.
+  Only `theme.css`, `bytetable.svg`, the light-theme preference and the hex legend layout changed;
+  engine, CLI and BTBL format untouched.
+- One review pass on real screenshots (1024 and 1280): hex legend moved from a column to a row.
+- `docs/ACCEPTANCE.md`: every requirement with file/function, test evidence and status.
+- Screenshots retaken (10) from a /tmp clone, so no personal paths appear.
+- Verification of the committed branch from a fresh clone: all green (TEST_RESULTS.md).
+- **Waiting:** owner approval of the look before merging into main; manual GUI checklist; push
+  approval; D13–D15.
