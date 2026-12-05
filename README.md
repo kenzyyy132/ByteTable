@@ -1,0 +1,69 @@
+# ByteTable — CSV-to-Binary Table Converter
+
+CSC4041 Systems Programming, Project 63, Egyptian Chinese University.
+
+ByteTable converts a CSV file into a schema-described binary table (`.btbl`),
+validates every field against the schema, and reads the binary table back without the
+original CSV. One C17 engine (`src/`) is shared by a command-line tool and a GTK 3 desktop GUI.
+
+Verification status is recorded in [docs/PROGRESS.md](docs/PROGRESS.md) and [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
+
+## Prerequisites
+Linux or WSL2 (Ubuntu 24.04) with:
+```bash
+sudo apt install -y build-essential pkg-config libgtk-3-dev   # gdb valgrind optional
+```
+Windows setup: [docs/SETUP.md](docs/SETUP.md).
+
+## Build and test
+```bash
+make            # build/bytetable (CLI), build/run_tests, build/bytetable-gui
+make core       # CLI + tests only (no GTK needed)
+make test       # unit tests + end-to-end CLI tests
+make sanitize   # same tests built with AddressSanitizer + UndefinedBehaviorSanitizer
+make run-gui    # start the GUI (WSLg shows it as a normal Windows window)
+make clean
+```
+
+## CLI usage
+```bash
+./build/bytetable convert tests/fixtures/students.csv out.btbl \
+        --schema "id:int32,name:string,city:string,grade:int32"
+./build/bytetable validate data.csv --schema "id:int32,name:string"
+./build/bytetable suggest  data.csv          # prints a schema guessed from the data
+./build/bytetable read     out.btbl          # decoded rows as CSV (--limit N)
+./build/bytetable info     out.btbl          # header, schema, byte layout
+./build/bytetable hex      out.btbl          # hex dump (--limit N bytes)
+```
+Without `--schema`, `convert` and `validate` use the suggested schema.
+Exit codes: `0` ok, `1` data error (CSV / validation / corrupted file), `2` usage, `3` I/O error.
+
+## GUI
+Sidebar workflow: **Import CSV** (preview) → **Schema & Validation** (type per column, error list
+with line numbers) → **Convert** (safe save, real on-disk sizes, read-back check) → **Binary Reader**
+(decoded table from the `.btbl` alone) → **Hex Viewer** (colored header/schema/records and a record
+inspector that shows little-endian bytes → values). `./build/bytetable-gui file.csv` opens a file directly.
+
+## Rules and limits
+- Header row required; header names must equal the schema names in order.
+- Types: `int32` (optional sign + digits, range checked, empty is an error) and `string` (0–65535 bytes).
+- CSV: commas, quotes with `""` escapes, line breaks inside quotes, LF/CRLF/CR, optional final newline,
+  UTF-8 BOM skipped, blank lines skipped. Nothing is silently truncated.
+- Limits: input files 64 MiB, 256 columns, names 1–64 bytes, 2,000,000 cells in total.
+- No NULL values, custom delimiters, compression or indexing. The binary file is not always
+  smaller than the CSV: it depends on the data (see [docs/BINARY_FORMAT.md](docs/BINARY_FORMAT.md)).
+
+## Project structure
+```
+src/     engine: bt_error, io_util (POSIX I/O), schema, csv, table, validate, btbl_writer, btbl_reader
+cli/     command-line tool
+gui/     GTK 3 app: main.c (shell + theme), page_csv.c, page_binary.c
+tests/   CHECK()-based unit tests, integration.sh, fixtures/ (byte-exact CSV files)
+docs/    design, progress, tests, decisions
+```
+
+## Documentation
+[PROGRESS](docs/PROGRESS.md) · [PROJECT_PLAN](docs/PROJECT_PLAN.md) · [REQUIREMENTS](docs/REQUIREMENTS.md) ·
+[ARCHITECTURE](docs/ARCHITECTURE.md) · [BINARY_FORMAT](docs/BINARY_FORMAT.md) · [COURSE_CONCEPTS](docs/COURSE_CONCEPTS.md) ·
+[TEST_PLAN](docs/TEST_PLAN.md) · [TEST_RESULTS](docs/TEST_RESULTS.md) · [DECISIONS](docs/DECISIONS.md) ·
+[SETUP](docs/SETUP.md) · [GIT_WORKFLOW](docs/GIT_WORKFLOW.md) · [VIVA_PREPARATION](docs/VIVA_PREPARATION.md)

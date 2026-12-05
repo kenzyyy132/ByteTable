@@ -1,0 +1,94 @@
+# Progress Log
+
+## 2026-12-05 — Phase 0: Requirements, environment, design
+- **Status:** DONE (docs only), waiting for team approval of decisions D1–D12.
+- **Completed:** read course context; inspected workspace and environment; wrote planning docs.
+- **Environment check (actual results on the main Windows 11 laptop):**
+  - Workspace `D:\system prog project` was empty (no git repo). `PROJECT_63_COURSE_CONTEXT.md` is **not** in the workspace yet. Copy it to the repo root.
+  - Git for Windows 2.55.0 present. **gcc, make, gdb, valgrind, pkg-config: not found.**
+  - **WSL: not installed** (`wsl --status` → "not installed"). Hypervisor present → WSL2 should be installable.
+  - winget available.
+- **Files created:** README.md, docs/{PROJECT_PLAN, PROGRESS, REQUIREMENTS, ARCHITECTURE, BINARY_FORMAT, COURSE_CONCEPTS, TEST_PLAN, TEST_RESULTS, DECISIONS, VIVA_PREPARATION}.md
+- **Functions:** none (design only).
+- **Concepts:** T1–T4 mapping in COURSE_CONCEPTS.md; endianness, serialization, safe file replacement.
+- **Build/tests:** none run (no code, no compiler).
+- **Blockers:** WSL/toolchain missing on this laptop (other two laptops unchecked); instructor confirmation of 3-member team (D13) and summary format (D14).
+- **Suggested commit (after Phase 1 creates the repo):** `docs: add Phase 0 requirements, architecture and binary format design`
+- **Approved by team 2026-12-05:** D1–D12 (D5, D7, D9 with conditions), see DECISIONS.md. D13–D15 open.
+- **Doc fixes after review:** removed the "binary gets smaller with more rows" claim (BINARY_FORMAT, VIVA); hex viewer marked as priority enhancement (REQUIREMENTS, PROJECT_PLAN). Verified all 11 Phase 0 docs exist.
+- **(Old) next task:** Phase 1a: install WSL2 + Ubuntu 24.04 and toolchain (admin terminal: `wsl --install -d Ubuntu-24.04`, reboot, then `sudo apt update && sudo apt install -y build-essential gdb valgrind pkg-config libgtk-3-dev git`), verify `gcc --version`, `make --version`, `pkg-config --modversion gtk+-3.0`.
+
+## 2026-12-05 — Phase 1a: WSL2 + toolchain + GTK smoke test
+- **Status:** IN PROGRESS. The user is running the install steps (they need admin + reboot).
+- **Windows check (actual):** Windows 11 Pro build 26300, 64-bit, 15.8 GB RAM, C: 34.3 GB free, hypervisor present, VS Code installed with C/C++ + Claude Code extensions, **WSL extension missing**, current Windows user is not admin (UAC needed).
+- **Added:** docs/SETUP.md (step list for all 3 members). DECISIONS.md updated.
+- **D2 APPROVED 2026-12-05:** project lives in `~/bytetable` (Linux filesystem). In Phase 1b, copy all docs from `D:\system prog project` (`/mnt/d/system prog project`), verify the copies (file list + checksums), and only then consider removing the old copy (with approval).
+- **Waiting on user:** running SETUP steps 1–8 (admin + reboot). Phase 1b blocked until Claude verifies the environment.
+- **Checklist:** [ ] wsl --install + reboot  [ ] Ubuntu user created  [ ] `wsl -l -v` VERSION 2  [ ] apt packages  [ ] tool versions verified  [ ] C17+ASan smoke  [ ] GTK window smoke (D9 condition)  [ ] VS Code WSL extension
+- **Next task:** finish the checklist above, then Claude verifies with `wsl -e` and records the versions here.
+
+## 2026-12-05 — Phase 1b (Windows-side part, while WSL downloads)
+- **Status:** IN PROGRESS. Nothing compiled (no gcc on Windows); nothing committed.
+- [x] `git init -b main` in `D:\system prog project` (no commits). Windows git wrote local config `core.filemode=false`, `core.symlinks=false`, `core.ignorecase=true` → **must fix after migration to ~/bytetable** (`git config core.filemode true; git config core.ignorecase false; git config --unset core.symlinks`).
+- [x] Folders created: src/ cli/ gui/ tests/fixtures/
+- Note: `PROJECT_63_COURSE_CONTEXT.md` not yet in repo root (user will copy it).
+- [x] `.gitignore` (build/, build-san/, *.o *.d *.a *.tmp, editor files, .claude/settings.local.json) and `.gitattributes` (LF everywhere, `tests/fixtures/** -text`, `*.btbl binary`). Verified with `git check-attr` / `git check-ignore`: Makefile eol=lf, fixtures text unset, build/ ignored.
+- [x] Makefile (all, test, sanitize, clean; build/ vs build-san/; -std=c17 -Wall -Wextra -Wpedantic -g; auto-deps -MMD -MP). Verified recipe lines use TABs and no CRLF files exist. **Not run** (no make on Windows).
+- [x] Skeleton sources (no converter logic): `src/bt_version.{h,c}` (`bt_version()`), `cli/main.c` (`--version`, usage, exit 2), `tests/test_util.h` (`CHECK` macro), `tests/test_main.c` (runner + summary, exit 1 on failure), `tests/test_version.c` (2 checks). **Not compiled yet.**
+- [x] docs/GIT_WORKFLOW.md (account setup, SSH, branch → PR → review → merge commit). README updated (structure, build commands marked unverified).
+- **Build/tests:** NONE executed. Expected once WSL is ready: `make` builds, `make test` prints `2 checks run, 0 failed`, `make sanitize` same with ASan/UBSan.
+- **Next task (needs WSL):** finish Phase 1a verification → copy this folder to `~/bytetable` (`cp -a "/mnt/d/system prog project/." ~/bytetable/`), compare `sha256sum`, fix git config (see above), run `make`, `make test`, `make sanitize`, `./build/bytetable --version` → record actual output → suggest first commit.
+- **Suggested first commit (after verification and approval):** `chore: project skeleton, Makefile, test runner and Phase 0 design docs`
+
+## 2026-12-05 — Accelerated mode (user authorized autonomous completion; no per-checkpoint stops)
+- WSL still not installed at start → writing code first, compile/test later in WSL. Attempt to download a portable Windows GCC into scratchpad was blocked by the permission system → **all code below is UNVERIFIED until WSL build**.
+- [x] Engine part 1 written: `src/bt_error.{h,c}` (BtError, BtErrorList, bt_error_set via vsnprintf), `src/io_util.{h,c}` (bt_read_file read loop + EINTR + size limit, bt_write_all, bt_write_file_atomic tmp+fsync+close+rename+dir fsync, bt_file_size), `src/schema.{h,c}` (fixed array schema, add_column checks, parse "a:int32,b:string", format), `src/csv.{h,c}` (4-state machine, CRLF/CR/LF, quotes, "" escape, multiline, BOM skip, blank lines skipped, NUL rejected, limits 256 cols / 2,000,000 cells), `src/table.{h,c}` (BtTable typed values, calloc, overflow-guarded cell count), `src/validate.{h,c}` (bt_parse_int32 strict, bt_validate_csv collects up to 50 errors, bt_suggest_schema).
+- Schema name rule changed from [A-Za-z0-9_] to: 1–64 bytes, no control chars, no ',' or ':' (so real CSV headers with spaces work).
+- [x] Engine part 2 written: `src/btbl.h`, `src/btbl_writer.c` (two-pass exact-size encode, put_u16/put_u32 LE shifts, btbl_save), `src/btbl_reader.c` (ByteReader bounds-checked cursor, u32_to_i32 without impl-defined cast, row_count sanity check before malloc, trailing-bytes check, BtFileLayout, bt_hex_line).
+- [x] CLI written: `cli/main.c` commands convert / validate / suggest / read / info / hex, exit codes 0/1/2/3.
+- [x] Unit tests written: tests/test_{schema,csv,validate,btbl,io}.c (known-byte fixture T-BIN-01, truncation at every length, bad magic/version/type, huge row_count, round trip, IO errors incl. EACCES). **UNVERIFIED — not compiled yet.**
+- Next: integration script + fixtures, then GUI, then WSL build/test.
+- [x] Integration: `tests/integration.sh` (18 end-to-end CLI checks: convert, byte-identical round trip, CRLF equivalence, known 58 bytes, info/suggest, validation errors with line numbers, malformed CSV, exit codes, old output preserved, truncated/bad magic/bad version/trailing garbage, 100000-row round trip, hex) + fixtures `tests/fixtures/{students,students_crlf,known,bad_types,bad_quote}.csv` (created with printf, byte-exact).
+- [x] GUI written (GTK 3): `gui/app.h`, `gui/main.c` (theme CSS, sidebar, status bar, helpers), `gui/page_csv.c` (Import + preview, Schema editor with type combos + Suggest + Validate with error list, Convert with real on-disk sizes, read-back verification, cairo size chart), `gui/page_binary.c` (Binary Reader with schema chips + decoded table, Hex Viewer with layout colors + record inspector showing LE bytes → value).
+- [x] Makefile: targets all/core/gui/test/sanitize/run-gui/clean; GTK flags via pkg-config only for gui objects.
+- **Status:** ALL CODE UNVERIFIED (no compiler yet). WSL installed but Ubuntu distro not yet installed (2026-12-05 check).
+- **Next action:** when `wsl -l -v` shows Ubuntu-24.04 + toolchain → `cp -a "/mnt/d/system prog project/." ~/bytetable/` → fix git config → `make` → fix compile errors → `make test` → `make sanitize` → launch GUI → commit.
+- Code review pass (by reading, no compiler): fixed read-buffer sizing (+2), removed goto-in-loop in reader, removed meaningless checks in tests, fixed leaked buffer in test_btbl.
+- **BLOCKER (2026-12-05):** `wsl -l -v` → "no installed distributions". Ubuntu install needs the user (username/password, sudo apt). No commits made: nothing is verified yet.
+- **RESUME HERE (exact steps):**
+  1. User: finish `wsl --install -d Ubuntu-24.04`, create user, `sudo apt update && sudo apt install -y build-essential gdb valgrind pkg-config libgtk-3-dev`.
+  2. `mkdir -p ~/bytetable && cp -a "/mnt/d/system prog project/." ~/bytetable/ && cd ~/bytetable`; verify `diff -r` vs source; `git config core.filemode true; git config core.ignorecase false; git config --unset core.symlinks`.
+  3. `make core` → fix errors/warnings → `make test` → `make sanitize` → `make` (GUI) → `make run-gui` and click through all 5 pages with tests/fixtures/students.csv.
+  4. Record real outputs in docs/TEST_RESULTS.md, then commit in milestones (engine+tests, CLI+integration, GUI, docs) after user approval of messages.
+
+## 2026-12-05 — Git history organized (local only, NOT pushed)
+Commits created with real current timestamps, author = local git identity, AI co-author trailer included.
+Every code commit body states that the code was not compiled yet.
+| Commit | Content |
+|---|---|
+| cab2c37 | docs: Phase 0 requirements, architecture, BTBL v1 design |
+| 230ed45 | build: Makefile, .gitignore/.gitattributes, version module, SETUP + GIT_WORKFLOW docs |
+| 8f1040a | engine: bt_error + io_util (POSIX I/O) |
+| 7d45c03 | engine: schema |
+| 3271277 | engine: CSV parser |
+| e3a10ed | engine: table + validation |
+| b8017c1 | engine: BTBL writer + reader |
+| 9774b51 | tests: unit tests |
+| 8eb53ce | cli: commands |
+| 791fe98 | tests: fixtures + integration.sh |
+| 6a0ce40 | gui: shell, theme, helpers |
+| 3dc036a | gui: Import / Schema / Convert pages |
+| a702dd6 | gui: Reader / Hex pages |
+| (next) | docs: README + this progress log |
+Note: intermediate commits are module snapshots; only the final state is expected to build.
+
+## Remaining tasks (2026-12-05)
+**Owner/Claude (blocked on Ubuntu install):** build in WSL, fix compile errors (each fix = its own `fix:` commit), run `make test` / `make sanitize`, launch GUI, record real results in TEST_RESULTS.md.
+
+**Reserved for teammates (genuine contributions, own accounts, own commits):**
+- M1: run `make test` on own laptop and record results; add CSV edge-case tests (e.g. 256/257 columns via CLI, very long lines, only-quotes fields); review `src/csv.c` + `src/validate.c` via PR.
+- M2: Valgrind run (`valgrind --leak-check=full ./build/run_tests`) and record it; add reader fuzz-style test (flip each byte of a valid file → never crash); review `src/btbl_*.c` + `src/io_util.c` via PR.
+- M3: manual GUI test checklist (T-GUI-01) with screenshots in docs; README screenshots; clean-clone build check; review `gui/` via PR.
+- Everyone: fix bugs they find (with a regression test), update VIVA_PREPARATION after studying each module.
+
+**Pending decisions:** push to a private GitHub repo (needs user approval), D13–D15 (instructor).
