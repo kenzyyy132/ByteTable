@@ -1,4 +1,4 @@
-# ByteTable Binary Format — `.btbl` version 1 (PROPOSED, pending approval D4)
+# ByteTable Binary Format — `.btbl` version 1 (approved, decision D4)
 
 Status: design only. Nothing implemented yet.
 

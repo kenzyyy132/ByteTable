@@ -133,3 +133,31 @@ Note: intermediate commits are module snapshots; only the final state is expecte
   load with their documented schema already applied.
 - `tests/gui_tour.sh`: one command for the GUI smoke test (now 15 steps). Results in TEST_RESULTS.md.
 - Next: user checks the demo flow by hand. Push only after approval. D13–D15 are still pending.
+
+## 2026-12-06 — Final session, step 1: baseline verified, demo work committed
+- Baseline matches the handoff exactly (see TEST_RESULTS.md, 2026-12-06).
+- Approved demo commits made: 1e75152 demo data, 1b2ac8a GUI demo menu, 9952c84 docs. Not pushed.
+- Next: step 2, full technical audit.
+
+## 2026-12-06 — Final session, step 2: technical audit
+- Read every engine module (bt_error, io_util, schema, csv, table, validate, btbl_writer, btbl_reader),
+  the CLI and the GUI engine calls; compared with REQUIREMENTS.md (OFF-1..8, CORE-1..12, OPT-1..3 met).
+- Probed 50 CLI edge cases (int32 bounds, 65535/65536-byte strings, 256/257 columns, CR-only and
+  CRLF files, quotes, header-only, empty and BOM-only files, 11 corrupted .btbl variants, I/O errors,
+  exit codes, byte-identical round trip of demo/students.csv): all as documented, except:
+- **Bug fixed:** `bytetable convert a.csv a.csv` (or `./a.csv`) replaced the input CSV with the binary
+  file (the GUI only compared path text). New `bt_same_file()` in io_util.c (device + inode), used by
+  the CLI (exit 2) and the GUI. Regression tests: 4 unit checks in test_io.c, IT-19 in integration.sh
+  (fails on the old code: exit 0 and the CSV overwritten; passes now).
+- **Documented:** an empty line in a one-column CSV is a skipped blank line (write `""` instead).
+- **Docs corrected:** ARCHITECTURE.md and COURSE_CONCEPTS.md used planned function names
+  (read_all, safe_write_file, validate_table); now the real ones. BINARY_FORMAT.md marked approved (D4).
+- Not changed on purpose: architecture, BTBL format, CLI options (no new features).
+
+## 2026-12-06 — Final session, step 3: final verification + step 4 checklist
+- Full automated verification passed; numbers in TEST_RESULTS.md (2026-12-06, step 3).
+- GUI leak detection was disabled under ASan (GTK), so it is not claimed.
+- `docs/MANUAL_GUI_CHECKLIST.md`: 22 exact manual checks (dialogs, drag and drop, shortcuts, resizing,
+  demo menu, full workflow, reader, hex, errors) with an empty Result column. Doing and recording it is
+  the M3 task.
+- Audit changes are uncommitted: waiting for approval to commit.

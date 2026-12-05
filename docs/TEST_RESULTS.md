@@ -95,3 +95,37 @@ Real values (GUI screenshots and CLI `info`):
   the same 7 the CLI reports.
 - `demo/students_corrupted.btbl` (708 B): "truncated file: row 12, column 'level' is incomplete",
   CLI exit code 1.
+
+## 2026-12-06 — Baseline re-check (start of final session)
+Automated, on HEAD d5d75e2 + the uncommitted demo work (committed right after as 1e75152, 1b2ac8a, 9952c84):
+- `make clean && make`: 0 warnings.
+- `make test`: 173/173 unit, 22/22 integration.
+- `make sanitize` (ASan + UBSan): 173/173, 22/22, no reports.
+- `valgrind --leak-check=full ./build/run_tests`: 0 errors, "All heap blocks were freed".
+- `bash tests/gui_tour.sh /tmp/t1280 1280x800`: exit 0, 15/15 steps, 0 GTK warnings.
+
+## 2026-12-06 — Final verification after the audit (step 3)
+Working tree = HEAD 9952c84 + audit changes (bt_same_file fix, regression tests, doc corrections).
+
+**Automated (all measured on this run):**
+
+| Check | Result |
+|---|---|
+| `make clean && make` | exit 0, 0 warnings, 0 errors |
+| `make test` | 177/177 unit checks (+4 for `bt_same_file`), 24/24 integration (+2: IT-19) |
+| `make sanitize` (ASan + UBSan, leak check on) | 177/177, 24/24, 0 sanitizer reports |
+| Valgrind `--leak-check=full`: `run_tests`; CLI convert students, read, validate invalid, read corrupted, convert sales_large | 0 errors and "All heap blocks were freed" in all 6 runs |
+| Demo: students.csv / sales_large.csv validate | 12 × 7 valid / 10000 × 8 valid |
+| Demo: students_invalid.csv | exit 1, 7 errors |
+| Demo: students_corrupted.btbl | exit 1, `truncated file: row 12, column level is incomplete` |
+| Demo: `demo/students.btbl` vs fresh conversion; `make_demo.sh` rerun | byte-identical; 0 files changed |
+| Round trip CSV → BTBL → CSV → BTBL | students: CSV and BTBL identical (672 → 717 B); sales_large: identical (520962 → 395508 B) |
+| GUI walkthrough (X11) at 1024×768, 1280×800, 1536×1024, 1920×1080 | 15/15 steps, 0 GTK warnings at each size |
+| GUI walkthrough built with ASan + UBSan | 15/15 steps, 0 reports. **Leak detection was OFF** (`detect_leaks=0`, GTK keeps global allocations), so GUI leaks are NOT verified |
+| Clean clone (`git clone` + the uncommitted audit patch) | `make` 0 warnings, 177/177, 24/24, 5 demo files present |
+
+Audit edge-case probe (50 CLI cases, see PROGRESS.md 2026-12-06): all as documented after the
+`convert a.csv a.csv` fix. Before the fix IT-19 failed on the old code (exit 0, CSV overwritten).
+
+**Manual (not done yet):** file dialogs, drag and drop, keyboard shortcuts, window resizing →
+`docs/MANUAL_GUI_CHECKLIST.md`.
