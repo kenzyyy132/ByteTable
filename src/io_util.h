@@ -1,0 +1,35 @@
+#ifndef IO_UTIL_H
+#define IO_UTIL_H
+
+/* POSIX file I/O helpers (Tutorial 4). This is the only module that calls
+ * open/read/write/fsync/rename. Everything else works on memory buffers. */
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "bt_error.h"
+
+/* Maximum size of any input file we load into memory (decision D5). */
+#define BT_MAX_FILE_SIZE ((size_t)64 * 1024 * 1024)
+
+/* Read a whole regular file into a new heap buffer.
+ * On success: *out_data owns len+1 bytes (an extra '\0' is added after the
+ * data for convenience), *out_len = number of file bytes. Caller frees *out_data.
+ * Fails if the file is larger than max_size. Returns 0 or -1 (err filled). */
+int bt_read_file(const char *path, size_t max_size,
+                 uint8_t **out_data, size_t *out_len, BtError *err);
+
+/* Write exactly len bytes to fd, retrying short writes and EINTR.
+ * Returns 0, or -1 with errno set. */
+int bt_write_all(int fd, const uint8_t *data, size_t len);
+
+/* Safely replace path with data: write "<path>.tmp", fsync, close, rename.
+ * If anything fails the temp file is removed and an existing file at path
+ * is left unchanged. Returns 0 or -1 (err filled). */
+int bt_write_file_atomic(const char *path, const uint8_t *data, size_t len,
+                         BtError *err);
+
+/* Size of a file in bytes using stat(). Returns 0 or -1 (err filled). */
+int bt_file_size(const char *path, size_t *out_size, BtError *err);
+
+#endif /* IO_UTIL_H */
