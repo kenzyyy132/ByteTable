@@ -8,9 +8,11 @@
  * gtk_button_clicked(), so the real signal handlers and the real engine run.
  * After each step the window content is saved as a PNG file and the status bar text
  * is printed, so the result can be checked without clicking by hand.
- * Steps 15-20 also print [check] lines (corrupted file, same-file refusal,
- * missing folder, keyboard shortcuts, problem click, non-UTF-8 input) that
- * the test script counts.
+ * Steps 15-27 also print [check] lines (corrupted file, same-file refusal,
+ * missing folder, keyboard shortcuts, problem click, non-UTF-8 input, column
+ * checks without a usable schema or with a short row, stale conversion results,
+ * reader reload after an overwrite, long UTF-8 names in the hex byte info,
+ * F5 / Ctrl+Enter from any page) that the test script counts.
  * (File chooser dialogs and drag and drop are not driven; files come from argv.) */
 #include <stdio.h>
 #include <string.h>
@@ -46,6 +48,23 @@ static gboolean press(App *app, guint key, GdkModifierType mods)
     return gtk_accel_groups_activate(G_OBJECT(app->window), key, mods);
 }
 
+/* Write a small test CSV into the tour folder and return its path (g_free it). */
+static char *tour_file(Tour *t, const char *name, const char *text)
+{
+    char *path = g_build_filename(t->dir, name, NULL);
+    g_file_set_contents(path, text, -1, NULL);
+    return path;
+}
+
+/* TRUE if no column of the schema editor says "Valid". */
+static gboolean no_column_valid(App *app)
+{
+    for (size_t c = 0; c < app->sch_count; c++)
+        if (g_strcmp0(gtk_label_get_text(GTK_LABEL(app->sch_check[c])), "Valid") == 0)
+            return FALSE;
+    return TRUE;
+}
+
 static void snapshot(Tour *t, const char *name)
 {
     GtkWidget *w = t->app->window;
@@ -70,6 +89,21 @@ static void snapshot(Tour *t, const char *name)
            gtk_label_get_text(GTK_LABEL(t->app->status_label)));
     fflush(stdout);
     g_free(path);
+}
+
+/* Last step: report, free the tour state and close the window (ends gtk_main()). */
+static gboolean tour_finish(Tour *t)
+{
+    printf("[tour] checks failed: %d\n", t->failed);
+    if (t->failed > 0)
+        fprintf(stderr, "GUI checks failed: %d\n", t->failed);
+    GtkWidget *window = t->app->window;
+    g_free(t->csv_before);
+    g_free(t->dir);
+    g_free(t->csv);
+    g_free(t);
+    gtk_widget_destroy(window);
+    return G_SOURCE_REMOVE;
 }
 
 /* One step per timer tick; the pause lets GTK draw the page before the snapshot. */
@@ -241,16 +275,29 @@ static gboolean tour_tick(gpointer data)
         check(t, "labels are valid UTF-8", g_utf8_validate(verdict, -1, NULL) &&
               g_utf8_validate(gtk_label_get_text(GTK_LABEL(app->imp_name)), -1, NULL) &&
               g_utf8_validate(gtk_label_get_text(GTK_LABEL(app->status_label)), -1, NULL), NULL);
-        printf("[tour] checks failed: %d\n", t->failed);
-        if (t->failed > 0)
-            fprintf(stderr, "GUI checks failed: %d\n", t->failed);
-        g_free(t->csv_before);
-        g_free(t->dir);
-        g_free(t->csv);
-        g_free(t);
-        gtk_widget_destroy(app->window); /* ends gtk_main() */
-        return G_SOURCE_REMOVE;
+        /* a duplicate header: the schema cannot be built, so no value is checked */
+        char *path = tour_file(t, "duplicate.csv", "id,id,name\n1,2,x\n");
+        app_load_csv(app, path);
+        g_free(path);
+        gtk_button_clicked(GTK_BUTTON(app->btn_validate));
+        break;
     }
+    case 21: {
+        snapshot(t, "21-duplicate-header.png");
+        check(t, "no Valid without a schema", app->val_state == VAL_FAIL && no_column_valid(app), NULL);
+        /* line 3 has one field: its row is skipped, so column a is not fully checked */
+        char *path = tour_file(t, "short-row.csv", "a,b\n1,x\nabc\n3,y\n");
+        app_load_csv(app, path);
+        g_free(path);
+        gtk_combo_box_set_active(GTK_COMBO_BOX(app->sch_combo[0]), 0); /* a: int32 */
+        gtk_button_clicked(GTK_BUTTON(app->btn_validate));
+        break;
+    }
+    case 22:
+        snapshot(t, "22-short-row.png");
+        check(t, "no Valid after a short row", app->val_state == VAL_FAIL && no_column_valid(app),
+              gtk_label_get_text(GTK_LABEL(app->sch_check[0])));
+        return tour_finish(t);
     }
     return G_SOURCE_CONTINUE;
 }

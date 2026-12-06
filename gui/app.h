@@ -50,6 +50,7 @@ typedef struct {
     gboolean table_ready;
     BtErrorList errors;
     ValState val_state;
+    gboolean val_values_checked; /* the last validation reached the values (schema was usable) */
 
     /* import page */
     GtkWidget *imp_stack, *imp_name, *imp_path, *imp_size, *imp_size_sub, *imp_rows, *imp_cols,

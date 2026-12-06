@@ -290,38 +290,53 @@ static void set_verdict(App *app, MsgKind kind, const char *title, const char *t
     g_free(safe);
 }
 
-/* The "Check" column of the editor: how many listed problems each column has. */
+/* State of one column in the "Check" column of the editor. */
+typedef enum { CHECK_UNKNOWN, CHECK_OK, CHECK_BAD } ColumnCheck;
+
+/* The "Check" column of the editor: how many listed problems each column has.
+ * After a failed validation a column without listed problems is shown as "Valid"
+ * only if its values were really checked:
+ *   - the schema could be built (otherwise no value was looked at),
+ *   - every problem is listed (the list keeps the first BT_MAX_REPORTED_ERRORS),
+ *   - every problem belongs to one column (a row with the wrong number of
+ *     fields has column -1 and its values are skipped).
+ * Otherwise the column shows "—" (unknown). */
 static void refresh_column_checks(App *app)
 {
-    size_t counts[BT_MAX_COLUMNS] = {0};
+    size_t counts[BT_MAX_COLUMNS] = {0}; /* sch_count <= BT_MAX_COLUMNS: csv_parse limits the fields */
+    gboolean all_placed = TRUE;
     for (size_t i = 0; i < app->errors.count; i++) {
         long col = app->errors.items[i].column;
         if (col >= 0 && (size_t)col < app->sch_count)
             counts[col]++;
+        else
+            all_placed = FALSE;
     }
-    gboolean all_listed = app->errors.total == app->errors.count;
+    gboolean others_checked = app->val_state == VAL_FAIL && app->val_values_checked &&
+                              app->errors.total == app->errors.count && all_placed;
     size_t n_ok = 0, n_bad = 0;
     for (size_t c = 0; c < app->sch_count; c++) {
         char buf[48];
-        const char *state = NULL;
+        ColumnCheck state = CHECK_UNKNOWN;
         if (app->val_state == VAL_OK) {
-            snprintf(buf, sizeof buf, "Valid");
-            state = "ok";
+            state = CHECK_OK;
         } else if (app->val_state == VAL_FAIL && counts[c] > 0) {
-            snprintf(buf, sizeof buf, "%zu issue%s", counts[c], counts[c] == 1 ? "" : "s");
-            state = "bad";
-        } else if (app->val_state == VAL_FAIL && all_listed) {
-            snprintf(buf, sizeof buf, "Valid");
-            state = "ok";
-        } else {
-            snprintf(buf, sizeof buf, "—");
+            state = CHECK_BAD;
+        } else if (others_checked) {
+            state = CHECK_OK;
         }
+        if (state == CHECK_OK)
+            snprintf(buf, sizeof buf, "Valid");
+        else if (state == CHECK_BAD)
+            snprintf(buf, sizeof buf, "%zu issue%s", counts[c], counts[c] == 1 ? "" : "s");
+        else
+            snprintf(buf, sizeof buf, "—");
         gtk_label_set_text(GTK_LABEL(app->sch_check[c]), buf);
-        ui_set_class(app->sch_check[c], "ok", g_strcmp0(state, "ok") == 0);
-        ui_set_class(app->sch_check[c], "bad", g_strcmp0(state, "bad") == 0);
-        ui_set_class(app->sch_row[c], "has-error", g_strcmp0(state, "bad") == 0);
-        n_ok += g_strcmp0(state, "ok") == 0;
-        n_bad += g_strcmp0(state, "bad") == 0;
+        ui_set_class(app->sch_check[c], "ok", state == CHECK_OK);
+        ui_set_class(app->sch_check[c], "bad", state == CHECK_BAD);
+        ui_set_class(app->sch_row[c], "has-error", state == CHECK_BAD);
+        n_ok += state == CHECK_OK;
+        n_bad += state == CHECK_BAD;
     }
     char n[24];
     if (app->val_state == VAL_NONE || app->sch_count == 0) {
@@ -399,6 +414,7 @@ static gboolean app_validate(App *app)
     }
     invalidate_table(app);
     bt_error_list_clear(&app->errors);
+    app->val_values_checked = FALSE;
 
     BtSchema schema;
     BtError err;
@@ -415,6 +431,7 @@ static gboolean app_validate(App *app)
 
     int rc = bt_validate_csv(&app->csv, &schema, &app->table, &app->errors);
     app->val_state = rc == 0 ? VAL_OK : VAL_FAIL;
+    app->val_values_checked = TRUE;
     show_errors(app);
     refresh_column_checks(app);
     if (rc == 0) {
