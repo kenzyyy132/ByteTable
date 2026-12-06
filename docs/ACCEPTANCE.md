@@ -20,7 +20,7 @@ Status: **Pass** = implemented and covered by an automated test that passes.
 | OFF-4 | Organized source, README, sample data | `README.md`, `demo/`, `tests/fixtures/` | — | fresh clone builds and passes tests | Pass | Supported platform: Ubuntu 24.04 / WSL2 with GTK 3 |
 | OFF-5 | Meaningful validation and errors | `src/bt_error.c`, `cli/main.c` | `bt_error_set`, `bt_error_list_add`, `exit_code_for`, `parse_args` | IT-07..16, IT-19..30 | Pass | First 50 validation errors are listed, all are counted |
 | OFF-6 | Tests and fixtures | `tests/` | `CHECK` macro, `integration.sh`, `gui_tour.sh` | unit checks, integration tests, GUI walkthrough (counts in TEST_RESULTS.md) | Pass | — |
-| OFF-7 | Functional GUI on the real engine | `gui/*.c` | same `src/` calls as the CLI | tour: 20 steps, 15 checks, 0 GTK warnings | Pass (automated) + Manual | Hand checks (file dialogs, drag and drop, mouse) pending |
+| OFF-7 | Functional GUI on the real engine | `gui/*.c` | same `src/` calls as the CLI | tour: 27 steps, 24 checks, 0 GTK warnings | Pass (automated) + Manual | Hand checks (file dialogs, drag and drop, mouse) pending |
 | OFF-8 | Honest limitations, clean environment | `README.md` "Rules and limits", `docs/BENCHMARKS.md` | — | clean clone: 0 warnings, all tests pass | Pass | — |
 | OFF-9 | GitHub repo with incremental history | private repo `kenzyyy132/ByteTable` | — | `git log` (history kept, never rewritten) | Pass | Teammates' own commits still to come (TEAM_TASKS.md) |
 | OFF-10 | One-page summary + team form | — | — | format not given yet | Pending | D14 |
@@ -42,7 +42,7 @@ Status: **Pass** = implemented and covered by an automated test that passes.
 | CORE-8 | Format v1; the reader rejects bad files without crashing | `src/btbl_reader.c` | `btbl_decode` (bounds-checked `ByteReader`, row_count check before allocating, NUL check) | test_btbl.c (T-BIN-02..06, truncation at every length); IT-12..16, IT-24; tour 10, 11, 15 | Pass | Rules listed in BINARY_FORMAT.md |
 | CORE-9 | Safe output: temp file, fsync, rename; old output kept on failure | `src/io_util.c`, `cli/main.c`, `gui/page_csv.c` | `bt_write_file_atomic` (`O_EXCL`, mode kept), `bt_same_file` | test_io.c; IT-11, IT-19, IT-22, IT-25, IT-30; tour checks 16–17 | Pass | A replaced file is a new inode (hard links keep old content) |
 | CORE-10 | CLI: convert, validate, read, info (+ suggest, hex) | `cli/main.c` | `cmd_convert`, `cmd_validate`, `cmd_read`, `cmd_info`, `cmd_suggest`, `cmd_hex`, `parse_args`, `finish` | IT-01..IT-30 | Pass | Options come after the file names |
-| CORE-11 | GUI: open + preview, schema editor, validate, convert, reader, sizes, errors | `gui/page_csv.c`, `gui/page_binary.c`, `gui/main.c`, `gui/demo.c` | `app_load_csv`, `rebuild_schema`, `schema_from_ui`, `on_suggest`, `app_validate`, `on_convert`, `on_chart_draw`, `app_open_binary`, `refresh_reader`, `on_drop`, `demo_load` | tour steps 01–20, 15 checks | Pass (automated) + Manual | Drag and drop and file dialogs are hand checks |
+| CORE-11 | GUI: open + preview, schema editor, validate, convert, reader, sizes, errors | `gui/page_csv.c`, `gui/page_binary.c`, `gui/main.c`, `gui/demo.c` | `app_load_csv`, `rebuild_schema`, `schema_from_ui`, `on_suggest`, `app_validate`, `on_convert`, `on_chart_draw`, `app_open_binary`, `refresh_reader`, `on_drop`, `demo_load` | tour steps 01–27, 24 checks | Pass (automated) + Manual | Drag and drop and file dialogs are hand checks |
 | CORE-12 | `make test`, `make sanitize`, warning-free build | `Makefile` | — | 0 warnings (`-Wall -Wextra -Wpedantic`); ASan + UBSan 0 reports; Valgrind 0 errors; `gcc -fanalyzer` 0 warnings | Pass | Clang is not installed, only GCC was used |
 
 ## Optional features
@@ -68,7 +68,7 @@ Status: **Pass** = implemented and covered by an automated test that passes.
   either one touches the format, the reader's validation, the CLI, the GUI type list and the
   tests; the time went into robustness instead (section below).
 
-## Robustness fixes from the QA review (2026-12-06)
+## Robustness fixes from the QA review (2026-12-06, GUI rows 2026-12-07)
 
 Found by an independent review and by edge-case probes, confirmed by reproducing them, fixed,
 and covered by tests that fail on the previous code.
@@ -89,6 +89,11 @@ and covered by tests that fail on the previous code.
 | Error messages could cut an Arabic letter in half (invalid UTF-8) | `quote_len` cuts at a character boundary | test_validate.c |
 | GUI: non-UTF-8 CSV text or file names caused Pango warnings | `g_utf8_make_valid`, `g_filename_display_name` | tour step 20 |
 | `gui_tour.sh` tested an old binary when the build failed | stops on build failure and on GTK warnings | tour script |
+| GUI: a column showed "Valid" when its values were never checked (schema not buildable, or a row with the wrong field count) | "Valid" only after the values were checked, otherwise "—" | tour steps 21–22 |
+| GUI: after a schema change or a failed write the Convert page still showed the old result, and "Open in Binary reader" opened the old file | `clear_convert_result` on schema change and at every convert attempt | tour steps 23–24 |
+| GUI: Reader and Hex kept the old bytes after Convert overwrote the file they showed | reopen it after a successful save | tour step 25 |
+| GUI: a long UTF-8 column name was cut in half in the hex byte info (Pango warnings) | `name_cut` at a character boundary + `g_utf8_make_valid` | tour step 26 |
+| GUI: F5 and Ctrl+Enter worked only on their own page | window shortcuts that show the page, then press the button | tour step 26 |
 
 ## Open decisions
 

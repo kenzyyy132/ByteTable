@@ -201,3 +201,12 @@ Same verification script; the clean clone checks out `redesign-premium`:
 - `bash bench/bench.sh` (RUNS=7) and `RUNS=11 bash bench/bench.sh` on a quiet machine: exit 0,
   all 10 round trips byte-identical in both runs. Reports: `bench/results/`, explained in
   `docs/BENCHMARKS.md`.
+
+## 2026-12-07 — GUI review fixes C1–C5
+- Before the fixes (new checks, old code, 1280×800): 27 steps, 24 checks, **9 failed** (all new
+  ones: column checks ×2, stale result ×2, reader reload, byte info UTF-8 ×2, F5 / Ctrl+Enter from
+  Import), 4 Pango "Invalid UTF-8" warnings. The 15 older checks passed.
+- After each fix its own checks passed (C1: 22 steps / 17 checks; C2: 24 / 19; C3: 25 / 20;
+  C4: 26 / 22; all with 0 failed and 0 GTK warnings).
+- After all five: `make clean && make` 0 warnings; `make test` 223/223, 41/41; walkthrough
+  **27 steps, 24/24 checks, 0 GTK warnings** at 1024×768, 1280×800, 1536×1024 and 1920×1080.

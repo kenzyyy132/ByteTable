@@ -607,8 +607,7 @@ GtkWidget *page_schema_new(App *app)
                                  "int32 where every value is a whole number, otherwise string");
     app->btn_validate = ui_button("bt-check-symbolic", "Validate", "primary", "Check every record against the schema (F5)");
     g_signal_connect(app->btn_suggest, "clicked", G_CALLBACK(on_suggest), app);
-    g_signal_connect(app->btn_validate, "clicked", G_CALLBACK(on_validate), app);
-    gtk_widget_add_accelerator(app->btn_validate, "clicked", app->accel, GDK_KEY_F5, 0, 0);
+    g_signal_connect(app->btn_validate, "clicked", G_CALLBACK(on_validate), app); /* F5: main.c */
     gtk_box_pack_start(GTK_BOX(actions), app->btn_suggest, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(actions), app->btn_validate, FALSE, FALSE, 0);
 
@@ -1185,8 +1184,7 @@ GtkWidget *page_convert_new(App *app)
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_box_pack_start(GTK_BOX(row), app->conv_entry, TRUE, TRUE, 0);
     app->btn_convert = ui_button("bt-convert-symbolic", "Convert", "primary", "Validate, encode and save (Ctrl+Enter)");
-    g_signal_connect(app->btn_convert, "clicked", G_CALLBACK(on_convert), app);
-    gtk_widget_add_accelerator(app->btn_convert, "clicked", app->accel, GDK_KEY_Return, GDK_CONTROL_MASK, 0);
+    g_signal_connect(app->btn_convert, "clicked", G_CALLBACK(on_convert), app); /* Ctrl+Enter: main.c */
     GtkWidget *browse = ui_button("bt-save-symbolic", NULL, "secondary", "Choose the output file");
     g_signal_connect(browse, "clicked", G_CALLBACK(on_browse_output), app);
     gtk_box_pack_start(GTK_BOX(row), browse, FALSE, FALSE, 0);

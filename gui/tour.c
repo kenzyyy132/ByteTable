@@ -91,6 +91,11 @@ static const char *byte_info(App *app)
     return gtk_label_get_text(GTK_LABEL(app->hex_byte_info));
 }
 
+static const char *visible_page(App *app)
+{
+    return gtk_stack_get_visible_child_name(GTK_STACK(app->stack));
+}
+
 static void snapshot(Tour *t, const char *name)
 {
     GtkWidget *w = t->app->window;
@@ -374,6 +379,22 @@ static gboolean tour_tick(gpointer data)
         if (app->bin_ok)
             hex_select_byte(app, hex_record_offset(app, 0) + 1); /* record 1, long-name column */
         check(t, "record byte info is UTF-8", app->bin_ok && g_utf8_validate(byte_info(app), -1, NULL), NULL);
+        /* F5 and Ctrl+Enter from a page that does not hold their button */
+        app_load_csv(app, t->csv);
+        app_show_page(app, PAGE_IMPORT);
+        press(app, GDK_KEY_F5, 0);
+        check(t, "F5 works from Import", app->val_state == VAL_OK && g_strcmp0(visible_page(app), "schema") == 0,
+              visible_page(app));
+        out = g_build_filename(t->dir, "shortcut-anywhere.btbl", NULL);
+        gtk_entry_set_text(GTK_ENTRY(app->conv_entry), out);
+        app_show_page(app, PAGE_IMPORT);
+        press(app, GDK_KEY_Return, GDK_CONTROL_MASK);
+        check(t, "Ctrl+Enter works from Import", app->conv_done && g_file_test(out, G_FILE_TEST_EXISTS) &&
+              g_strcmp0(visible_page(app), "convert") == 0, visible_page(app));
+        g_free(out);
+        break;
+    case 27:
+        snapshot(t, "27-shortcuts-anywhere.png");
         return tour_finish(t);
     }
     return G_SOURCE_CONTINUE;

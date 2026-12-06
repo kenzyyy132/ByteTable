@@ -270,8 +270,39 @@ static gboolean on_accel_open(GtkAccelGroup *g, GObject *o, guint key, GdkModifi
     return TRUE;
 }
 
+/* F5 and Ctrl+Enter work from every page: show the page that holds the button,
+ * then press it. (A widget accelerator would only fire while its button is
+ * visible, i.e. only on that page.) */
+static gboolean on_accel_validate(GtkAccelGroup *g, GObject *o, guint key, GdkModifierType mods, gpointer data)
+{
+    (void)g;
+    (void)o;
+    (void)key;
+    (void)mods;
+    App *app = data;
+    app_show_page(app, PAGE_SCHEMA);
+    gtk_button_clicked(GTK_BUTTON(app->btn_validate));
+    return TRUE;
+}
+
+static gboolean on_accel_convert(GtkAccelGroup *g, GObject *o, guint key, GdkModifierType mods, gpointer data)
+{
+    (void)g;
+    (void)o;
+    (void)key;
+    (void)mods;
+    App *app = data;
+    app_show_page(app, PAGE_CONVERT);
+    gtk_button_clicked(GTK_BUTTON(app->btn_convert));
+    return TRUE;
+}
+
 static void add_shortcuts(App *app)
 {
+    gtk_accel_group_connect(app->accel, GDK_KEY_F5, 0, 0,
+                            g_cclosure_new(G_CALLBACK(on_accel_validate), app, NULL));
+    gtk_accel_group_connect(app->accel, GDK_KEY_Return, GDK_CONTROL_MASK, 0,
+                            g_cclosure_new(G_CALLBACK(on_accel_convert), app, NULL));
     for (guint i = 0; i < PAGE_COUNT; i++)
         gtk_accel_group_connect(app->accel, GDK_KEY_1 + i, GDK_CONTROL_MASK, 0,
                                 g_cclosure_new(G_CALLBACK(on_accel_page), app, NULL));

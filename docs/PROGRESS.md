@@ -233,4 +233,24 @@ Note: intermediate commits are module snapshots; only the final state is expecte
   compression); loading BTBL about 4–7x faster than validating CSV at 100,000+ rows; start-up
   (~1.5 ms) and the safe write (~3 ms) dominate small files; peak memory 108 MiB for a 10 MB CSV.
 - `LIVE_DEMO.md` step 9: exact range (60.7–67.2% larger) instead of "about 61%".
-- **Next:** GUI review findings C1–C5 (handoff section 5), one commit per fix.
+
+## 2026-12-07 — QA session, part 3: GUI review findings C1–C5
+- A GUI review reported five problems. Each one was first reproduced with a new walkthrough
+  `[check]`: on the old code the 15 existing checks passed and all 9 new ones failed (plus 4 Pango
+  warnings for C4). Then one commit per fix, each with only its own checks:
+  - C1 `c413854`: a column showed "Valid" although its values were never checked (schema could not
+    be built, or a row with the wrong field count was skipped). Now "—" in those cases; column
+    states are an enum. Steps 21–22.
+  - C2 `b60d6ca`: after a type change or a failed write the Convert page kept the old result and
+    "Open in Binary reader" opened the old file. `clear_convert_result()`; `on_convert` split into
+    the checks/save and `show_convert_result()`. Steps 23–24.
+  - C3 `5b8c795`: Reader / Hex kept the old bytes after Convert overwrote the file they showed;
+    now reopened after a successful save. Step 25.
+  - C4 `01bd551`: `%.40s` cut a UTF-8 column name in half in the hex byte info; `name_cut()` at a
+    character boundary + `g_utf8_make_valid`. Step 26.
+  - C5: F5 / Ctrl+Enter only worked on their own page (widget accelerators); now window shortcuts
+    that show the page and press its button. Step 26.
+- Walkthrough now 27 steps, 24 checks; ACCEPTANCE, TEST_PLAN, LIVE_DEMO and the manual checklist
+  updated.
+- **Next:** the "plausible" list of the GUI review (confirm before fixing), then GUI memory check
+  under LeakSanitizer.
