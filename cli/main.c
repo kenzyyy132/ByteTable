@@ -1,6 +1,7 @@
 /* ByteTable command-line tool. Uses only the engine library (src/).
  *
  * Exit codes: 0 ok, 1 data error (CSV/validation/format), 2 usage error, 3 I/O error. */
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -32,6 +33,13 @@ static void print_usage(const char *prog)
             bt_version(), prog, prog, prog, prog, prog, prog, prog);
 }
 
+static int usage_error(const char *prog)
+{
+    fputc('\n', stderr);
+    print_usage(prog);
+    return EXIT_USAGE;
+}
+
 static int exit_code_for(const BtError *err)
 {
     switch (err->code) {
@@ -49,19 +57,45 @@ static int fail(const BtError *err)
     return exit_code_for(err);
 }
 
-/* Find "--name value" in argv; returns value or NULL. */
-static const char *find_option(int argc, char *argv[], const char *name)
+/* Check the words after the command: exactly n_files file names, then at most
+ * one "option value" pair (option is NULL if the command has none). *value is
+ * the option's value, or NULL if it was not given. Anything else is a usage
+ * error: silently ignoring a typo such as --schmea would convert with the
+ * suggested schema instead of the one the user typed. Returns 0 or -1. */
+static int parse_args(int argc, char *argv[], int n_files, const char *option,
+                      const char **value)
 {
-    for (int i = 0; i + 1 < argc; i++)
-        if (strcmp(argv[i], name) == 0)
-            return argv[i + 1];
-    return NULL;
+    *value = NULL;
+    int i = 2; /* argv[0] is the program, argv[1] the command */
+    for (; i < 2 + n_files; i++) {
+        if (i >= argc || strncmp(argv[i], "--", 2) == 0) {
+            fprintf(stderr, "error: '%s' needs %d file name%s before any option\n", argv[1],
+                    n_files, n_files == 1 ? "" : "s");
+            return -1;
+        }
+    }
+    for (; i < argc; i += 2) {
+        if (option == NULL || strcmp(argv[i], option) != 0) {
+            fprintf(stderr, "error: unexpected argument '%s'\n", argv[i]);
+            return -1;
+        }
+        if (*value != NULL) {
+            fprintf(stderr, "error: %s is given twice\n", option);
+            return -1;
+        }
+        if (i + 1 >= argc) {
+            fprintf(stderr, "error: %s needs a value\n", option);
+            return -1;
+        }
+        *value = argv[i + 1];
+    }
+    return 0;
 }
 
-/* Parse --limit (non-negative number). Returns 0 or -1. */
-static int parse_limit(int argc, char *argv[], long default_value, long *out)
+/* Parse the --limit value (NULL when not given: use default_value).
+ * Returns 0 or -1. */
+static int parse_limit(const char *text, long default_value, long *out)
 {
-    const char *text = find_option(argc, argv, "--limit");
     if (text == NULL) {
         *out = default_value;
         return 0;
@@ -90,11 +124,9 @@ static int load_csv(const char *path, CsvTable *csv, size_t *file_size, BtError 
     return rc;
 }
 
-/* Schema from --schema or suggested from the CSV. */
-static int get_schema(int argc, char *argv[], const CsvTable *csv, BtSchema *schema,
-                      BtError *err)
+/* Schema from the --schema text, or suggested from the CSV when text is NULL. */
+static int get_schema(const char *text, const CsvTable *csv, BtSchema *schema, BtError *err)
 {
-    const char *text = find_option(argc, argv, "--schema");
     if (text != NULL)
         return bt_schema_parse(text, schema, err);
     if (bt_suggest_schema(csv, schema, err) < 0)
@@ -115,7 +147,7 @@ static void print_errors(const BtErrorList *errors)
 }
 
 /* Validate (and build the typed table). Used by both "validate" and "convert". */
-static int csv_to_table(int argc, char *argv[], const char *csv_path, BtTable *table,
+static int csv_to_table(const char *schema_text, const char *csv_path, BtTable *table,
                         size_t *csv_size)
 {
     BtError err;
@@ -125,7 +157,10 @@ static int csv_to_table(int argc, char *argv[], const char *csv_path, BtTable *t
 
     if (load_csv(csv_path, &csv, csv_size, &err) < 0)
         return fail(&err);
-    if (get_schema(argc, argv, &csv, &schema, &err) < 0) {
+    if (csv.blank_lines > 0 && csv.row_count > 0 && csv.rows[0].count == 1)
+        fprintf(stderr, "note: %zu blank line(s) skipped; in a one-column CSV write an empty "
+                        "value as \"\"\n", csv.blank_lines);
+    if (get_schema(schema_text, &csv, &schema, &err) < 0) {
         csv_free(&csv);
         return fail(&err);
     }
@@ -133,6 +168,9 @@ static int csv_to_table(int argc, char *argv[], const char *csv_path, BtTable *t
     csv_free(&csv);
     if (rc < 0) {
         print_errors(&errors);
+        for (size_t i = 0; i < errors.count; i++)
+            if (errors.items[i].code == BT_ERR_NOMEM)
+                return EXIT_IO; /* out of memory is not a problem in the data */
         return EXIT_DATA;
     }
     return 0;
@@ -140,9 +178,12 @@ static int csv_to_table(int argc, char *argv[], const char *csv_path, BtTable *t
 
 static int cmd_validate(int argc, char *argv[])
 {
+    const char *schema_text;
+    if (parse_args(argc, argv, 1, "--schema", &schema_text) < 0)
+        return usage_error(argv[0]);
     BtTable table;
     size_t csv_size;
-    int rc = csv_to_table(argc, argv, argv[2], &table, &csv_size);
+    int rc = csv_to_table(schema_text, argv[2], &table, &csv_size);
     if (rc != 0)
         return rc;
     printf("OK: %zu rows x %zu columns are valid\n", table.row_count, table.schema.column_count);
@@ -152,6 +193,9 @@ static int cmd_validate(int argc, char *argv[])
 
 static int cmd_convert(int argc, char *argv[])
 {
+    const char *schema_text;
+    if (parse_args(argc, argv, 2, "--schema", &schema_text) < 0)
+        return usage_error(argv[0]);
     BtTable table;
     BtError err;
     size_t csv_size, out_size;
@@ -160,7 +204,7 @@ static int cmd_convert(int argc, char *argv[])
         fprintf(stderr, "error: the output file must not be the input CSV\n");
         return EXIT_USAGE;
     }
-    int rc = csv_to_table(argc, argv, argv[2], &table, &csv_size);
+    int rc = csv_to_table(schema_text, argv[2], &table, &csv_size);
     if (rc != 0)
         return rc; /* nothing was written: an existing output file is untouched */
 
@@ -177,8 +221,11 @@ static int cmd_convert(int argc, char *argv[])
     return 0;
 }
 
-static int cmd_suggest(char *argv[])
+static int cmd_suggest(int argc, char *argv[])
 {
+    const char *unused;
+    if (parse_args(argc, argv, 1, NULL, &unused) < 0)
+        return usage_error(argv[0]);
     BtError err;
     CsvTable csv;
     BtSchema schema;
@@ -212,11 +259,14 @@ static void print_csv_field(const char *s)
 
 static int cmd_read(int argc, char *argv[])
 {
+    const char *limit_text;
+    long limit;
+    if (parse_args(argc, argv, 1, "--limit", &limit_text) < 0)
+        return usage_error(argv[0]);
+    if (parse_limit(limit_text, -1, &limit) < 0)
+        return EXIT_USAGE;
     BtTable table;
     BtError err;
-    long limit;
-    if (parse_limit(argc, argv, -1, &limit) < 0)
-        return EXIT_USAGE;
     if (btbl_load(argv[2], &table, NULL, &err) < 0)
         return fail(&err);
 
@@ -249,8 +299,11 @@ static int cmd_read(int argc, char *argv[])
     return 0;
 }
 
-static int cmd_info(char *argv[])
+static int cmd_info(int argc, char *argv[])
 {
+    const char *unused;
+    if (parse_args(argc, argv, 1, NULL, &unused) < 0)
+        return usage_error(argv[0]);
     BtTable table;
     BtError err;
     BtFileLayout layout;
@@ -272,12 +325,15 @@ static int cmd_info(char *argv[])
 
 static int cmd_hex(int argc, char *argv[])
 {
+    const char *limit_text;
+    long limit;
+    if (parse_args(argc, argv, 1, "--limit", &limit_text) < 0)
+        return usage_error(argv[0]);
+    if (parse_limit(limit_text, 256, &limit) < 0)
+        return EXIT_USAGE;
     uint8_t *data;
     size_t len;
-    long limit;
     BtError err;
-    if (parse_limit(argc, argv, 256, &limit) < 0)
-        return EXIT_USAGE;
     if (bt_read_file(argv[2], BT_MAX_FILE_SIZE, &data, &len, &err) < 0)
         return fail(&err);
 
@@ -294,11 +350,26 @@ static int cmd_hex(int argc, char *argv[])
     return 0;
 }
 
+/* printf only fills a buffer: a full disk (or > /dev/full) shows up when the
+ * buffer is flushed. Check it once at the end so a failed write is never
+ * reported as success. */
+static int finish(int rc)
+{
+    int flush_failed = fflush(stdout) == EOF;
+    int saved_errno = errno;
+    if (flush_failed || ferror(stdout)) {
+        fprintf(stderr, "error [IO]: cannot write the output%s%s\n", flush_failed ? ": " : "",
+                flush_failed ? strerror(saved_errno) : "");
+        return rc == 0 ? EXIT_IO : rc;
+    }
+    return rc;
+}
+
 int main(int argc, char *argv[])
 {
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         printf("bytetable %s\n", bt_version());
-        return 0;
+        return finish(0);
     }
     if (argc < 3) {
         print_usage(argv[0]);
@@ -306,18 +377,18 @@ int main(int argc, char *argv[])
     }
 
     const char *cmd = argv[1];
-    if (strcmp(cmd, "convert") == 0 && argc >= 4)
-        return cmd_convert(argc, argv);
+    if (strcmp(cmd, "convert") == 0)
+        return finish(cmd_convert(argc, argv));
     if (strcmp(cmd, "validate") == 0)
-        return cmd_validate(argc, argv);
+        return finish(cmd_validate(argc, argv));
     if (strcmp(cmd, "suggest") == 0)
-        return cmd_suggest(argv);
+        return finish(cmd_suggest(argc, argv));
     if (strcmp(cmd, "read") == 0)
-        return cmd_read(argc, argv);
+        return finish(cmd_read(argc, argv));
     if (strcmp(cmd, "info") == 0)
-        return cmd_info(argv);
+        return finish(cmd_info(argc, argv));
     if (strcmp(cmd, "hex") == 0)
-        return cmd_hex(argc, argv);
+        return finish(cmd_hex(argc, argv));
 
     print_usage(argv[0]);
     return EXIT_USAGE;

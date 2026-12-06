@@ -91,6 +91,56 @@ before="$(cksum < "$WORK/self.csv")"
 expect_exit "IT-19 convert onto its own input refused" 2 "$BIN" convert "$WORK/self.csv" "$WORK/./self.csv" --schema "$SCHEMA"
 if [ "$before" = "$(cksum < "$WORK/self.csv")" ]; then ok "IT-19 input CSV unchanged"; else bad "IT-19 input CSV was overwritten"; fi
 
+# IT-20 a mistyped option or a missing value is a usage error (exit 2), never ignored
+expect_exit "IT-20 misspelled --schmea refused" 2 "$BIN" convert "$FIX/students.csv" "$WORK/typo.btbl" --schmea "$SCHEMA"
+if [ ! -e "$WORK/typo.btbl" ]; then ok "IT-20 nothing written after a usage error"; else bad "IT-20 output written"; fi
+expect_exit "IT-21 --schema without a value" 2 "$BIN" validate "$FIX/students.csv" --schema
+expect_exit "IT-21b extra file argument" 2 "$BIN" info "$WORK/s.btbl" "$WORK/k.btbl"
+
+# IT-22 a symlink at the temporary path is not followed: its target stays unchanged
+printf 'keep me\n' > "$WORK/victim.txt"
+ln -s "$WORK/victim.txt" "$WORK/link.btbl.tmp"
+expect_exit "IT-22 existing link.btbl.tmp refused" 3 "$BIN" convert "$FIX/students.csv" "$WORK/link.btbl" --schema "$SCHEMA"
+if [ "$(cat "$WORK/victim.txt")" = "keep me" ] && [ ! -e "$WORK/link.btbl" ]; then ok "IT-22 symlink target untouched"; else bad "IT-22 symlink target overwritten"; fi
+
+# IT-23 the schema printed by suggest validates the same file (header "id, name")
+printf 'id, name\n1, Ali\n' > "$WORK/spaced.csv"
+expect_exit "IT-23 suggest output validates again" 0 "$BIN" validate "$WORK/spaced.csv" --schema "$("$BIN" suggest "$WORK/spaced.csv")"
+
+# IT-24 a NUL byte inside a stored string is rejected, not printed cut short
+printf 'BTBL\001\000\001\000\001\000\000\000\002\001s\003\000a\000b' > "$WORK/nul.btbl"
+expect_exit "IT-24 NUL inside a string rejected" 1 "$BIN" read "$WORK/nul.btbl"
+
+# IT-25 an input file that happens to be named like the output's temp file is never touched
+cp "$FIX/students.csv" "$WORK/data.tmp"
+before="$(cksum < "$WORK/data.tmp")"
+expect_exit "IT-25 input named <output>.tmp refused" 3 "$BIN" convert "$WORK/data.tmp" "$WORK/data" --schema "$SCHEMA"
+if [ "$before" = "$(cksum < "$WORK/data.tmp")" ]; then ok "IT-25 input unchanged"; else bad "IT-25 input changed"; fi
+
+# IT-26 a failed write to stdout is an I/O error, not success
+"$BIN" read "$WORK/s.btbl" > /dev/full 2>"$WORK/err.txt"; got=$?
+if [ "$got" -eq 3 ]; then ok "IT-26 /dev/full gives exit 3"; else bad "IT-26 /dev/full gave exit $got"; fi
+
+# IT-27 a FIFO given as input is refused at once (no hang)
+mkfifo "$WORK/pipe.csv"
+expect_exit "IT-27 FIFO input refused" 3 timeout 5 "$BIN" validate "$WORK/pipe.csv" --schema "id:int32"
+
+# IT-28 one cell-limit rule: 2,000,000 data cells + header pass, one more fails
+awk 'BEGIN { print "n"; for (i = 0; i < 2000000; i++) print i % 10 }' > "$WORK/cells.csv"
+expect_exit "IT-28 2000000 data cells accepted" 0 "$BIN" validate "$WORK/cells.csv" --schema "n:int32"
+echo 7 >> "$WORK/cells.csv"
+expect_exit "IT-28b 2000001 data cells refused" 1 "$BIN" validate "$WORK/cells.csv" --schema "n:int32"
+
+# IT-29 blank lines in a one-column CSV are reported, not silently dropped
+printf 'n\n1\n\n2\n' > "$WORK/one.csv"
+expect_exit "IT-29 one-column file with a blank line" 0 "$BIN" validate "$WORK/one.csv" --schema "n:int32"
+if grep -q "1 blank line(s) skipped" "$WORK/err.txt"; then ok "IT-29 blank line reported"; else bad "IT-29 no note"; fi
+
+# IT-30 a replaced output keeps its permissions
+cp "$WORK/s.btbl" "$WORK/priv.btbl"; chmod 600 "$WORK/priv.btbl"
+"$BIN" convert "$FIX/students.csv" "$WORK/priv.btbl" --schema "$SCHEMA" > /dev/null 2>&1
+if [ "$(stat -c %a "$WORK/priv.btbl")" = "600" ]; then ok "IT-30 mode 600 kept"; else bad "IT-30 mode is $(stat -c %a "$WORK/priv.btbl")"; fi
+
 echo
 echo "integration: $pass passed, $failed failed"
 [ "$failed" -eq 0 ]
