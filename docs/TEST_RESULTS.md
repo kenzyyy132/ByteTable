@@ -186,3 +186,18 @@ Same verification script; the clean clone checks out `redesign-premium`:
 - Fresh `git clone` of `main`: `make` 0 warnings, 177/177, 24/24, all 5 demo files present.
 - Hand checks still open in `docs/MANUAL_GUI_CHECKLIST.md`: file dialogs, drag and drop, mouse
   resizing, maximize/restore, Tab focus (rows marked AUTO were verified only by the walkthrough).
+
+## 2026-12-06 — QA session: after the review fixes (commits 2d5df60 … 7423f1e)
+- `make`: 0 warnings. `make test`: **223/223** unit checks, **41/41** integration tests.
+- `make sanitize` (ASan + UBSan): 223/223, 41/41, 0 reports.
+- `gcc -fanalyzer` on src/, cli/, gui/, tests/: 0 warnings.
+- Valgrind on CLI `convert`: 0 errors, all heap blocks freed.
+- Out-of-memory during validation (LD_PRELOAD shim that fails `malloc`): exit 3.
+- GUI walkthrough: 20 steps, 15/15 checks, 0 GTK warnings at 1280×800 and 1024×768.
+
+## 2026-12-07 — QA session: start-of-day check and benchmarks (HEAD 7423f1e)
+- `make clean && make`: 0 warnings. `make test`: 223/223, 41/41. `make sanitize`: 223/223, 41/41,
+  0 sanitizer reports.
+- `bash bench/bench.sh` (RUNS=7) and `RUNS=11 bash bench/bench.sh` on a quiet machine: exit 0,
+  all 10 round trips byte-identical in both runs. Reports: `bench/results/`, explained in
+  `docs/BENCHMARKS.md`.

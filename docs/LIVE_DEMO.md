@@ -103,7 +103,7 @@ looks stale, run `make clean && make`.
 - **See:** `BTBL size: 395508 bytes (75.9% of CSV, -125454 bytes)`; *Size on disk* chart in the GUI.
 - **Say:** here numbers like `100000001` take 9 bytes as text but 4 as int32. Size depends on
   the data, not on the row count: [BENCHMARKS.md](BENCHMARKS.md) has a 6-column table of small
-  numbers where BTBL stays about 61% **larger** at every size.
+  numbers where BTBL is 60.7–67.2% **larger** at every size tested (100 to 200,000 rows).
 
 ### 10. Read the BTBL independently
 - **Do:** **Open in Binary reader** (or Ctrl+4, open `demo/students.btbl`).

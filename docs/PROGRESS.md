@@ -210,3 +210,27 @@ Note: intermediate commits are module snapshots; only the final state is expecte
 - **Still open (people, not code):** hand checks in MANUAL_GUI_CHECKLIST.md; teammate tests,
   reviews and pull requests; D13 (team size), D14 (one-page summary vs report), D15 (AI
   disclosure) with the instructor; one-page summary and team form once their format is known.
+
+## 2026-12-06 — QA session, part 1: code review fixes (commits 2d5df60, e7e7c21, 2c52f48, 7423f1e)
+- An engine/CLI review found 13 issues; each was reproduced first and fixed with a test that fails
+  on the old code: temp file opened with `O_EXCL`, replaced output keeps its file mode, FIFO input
+  refused, NUL inside strings rejected, writer refuses files over 64 MiB, column names without
+  edge spaces / BOM (headers trimmed), the cell limit counts data cells only, UTF-8-safe message
+  cuts, `bt_hex_line` guard; CLI: strict arguments (exit 2), stdout errors and out-of-memory exit 3.
+- GUI: every label and file name shown as valid UTF-8, singular/plural counts, walkthrough step 20
+  (Latin-1 CSV with a non-UTF-8 file name), `tests/gui_tour.sh` fails on a build failure or any
+  GTK warning.
+- Docs: `ACCEPTANCE.md` traceability matrix, `LIVE_DEMO.md` (15-step demo), `BINARY_FORMAT.md`
+  limits and checks; `bench/bench.sh` + `make bench`.
+- Note: the message of commit 2c52f48 mentions the test fixes found by `gcc -fanalyzer`, but they
+  are in 2d5df60. History is not rewritten.
+- Results: TEST_RESULTS.md ("QA session").
+
+## 2026-12-07 — QA session, part 2: benchmarks
+- `bench/bench.sh` run twice on a quiet machine (RUNS=7 and RUNS=11); both reports saved unedited
+  in `bench/results/`; `docs/BENCHMARKS.md` explains environment, method, sizes, times, memory and
+  repeatability. Findings: BTBL 75.9% of the CSV for long numbers and 160.7% for small numbers (not
+  compression); loading BTBL about 4–7x faster than validating CSV at 100,000+ rows; start-up
+  (~1.5 ms) and the safe write (~3 ms) dominate small files; peak memory 108 MiB for a 10 MB CSV.
+- `LIVE_DEMO.md` step 9: exact range (60.7–67.2% larger) instead of "about 61%".
+- **Next:** GUI review findings C1–C5 (handoff section 5), one commit per fix.
