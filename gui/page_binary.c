@@ -42,10 +42,12 @@ static void refresh_reader(App *app)
 {
     char buf[128];
     gtk_stack_set_visible_child_name(GTK_STACK(app->rd_stack), "content");
-    char *base = g_path_get_basename(app->bin_path);
+    char *base = g_filename_display_basename(app->bin_path);
     gtk_label_set_text(GTK_LABEL(app->rd_name), base);
     g_free(base);
-    gtk_label_set_text(GTK_LABEL(app->rd_path), app->bin_path);
+    char *disp = g_filename_display_name(app->bin_path); /* path bytes -> valid UTF-8 */
+    gtk_label_set_text(GTK_LABEL(app->rd_path), disp);
+    g_free(disp);
     char *size = ui_size_text(app->bin_len);
     snprintf(buf, sizeof buf, "%s (%zu bytes)", size, app->bin_len);
     g_free(size);
@@ -155,7 +157,8 @@ void app_open_binary(App *app, const char *path)
     refresh_byte_info(app);
     app_refresh_meta(app);
     if (app->bin_ok)
-        app_status(app, MSG_OK, "Opened %s: %zu records decoded.", path, app->bin.row_count);
+        app_status(app, MSG_OK, "Opened %s: %zu record%s decoded.", path, app->bin.row_count,
+                   PLURAL(app->bin.row_count));
     else
         app_status(app, MSG_ERROR, "%s is not a valid BTBL file: %s", path, app->bin_error);
 }
@@ -448,7 +451,7 @@ static void hex_build(App *app)
             gtk_text_buffer_insert(buf, &it, "\n", -1);
     }
 
-    char *base = g_path_get_basename(app->bin_path);
+    char *base = g_filename_display_basename(app->bin_path);
     gtk_label_set_text(GTK_LABEL(app->hex_name), base);
     g_free(base);
     char note[160];

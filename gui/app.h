@@ -114,6 +114,8 @@ void ui_notice_set(GtkWidget *notice, MsgKind kind, const char *text);
 GtkWidget *ui_empty_state(const char *icon, const char *title, const char *text, GtkWidget *button);
 void ui_clear_container(GtkWidget *container);
 char *ui_size_text(size_t bytes);
+/* "s" unless n is 1: "%zu record%s", n, PLURAL(n) prints "1 record" / "2 records" */
+#define PLURAL(n) ((n) == 1 ? "" : "s")
 void ui_set_size(GtkWidget *value, GtkWidget *sub, size_t bytes);
 gboolean ui_color(GtkWidget *w, const char *token, GdkRGBA *out);
 void ui_color_hex(GtkWidget *w, const char *token, char out[8]);

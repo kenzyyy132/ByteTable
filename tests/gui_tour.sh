@@ -6,7 +6,13 @@
 # X11 backend on purpose: on Wayland a covered window stops repainting.
 cd "$(dirname "$0")/.." || exit 1
 out=${1:-/tmp/bytetable-tour}
-make gui 2>&1 | grep -E "warning|error"
+# Stop if the build fails: otherwise an old binary would be tested.
+if ! build_log=$(make gui 2>&1); then
+    echo "GUI build failed:"
+    echo "$build_log" | grep -E "warning|error"
+    exit 1
+fi
+echo "$build_log" | grep -E "warning|error"
 rm -rf "$out"
 [ -n "$2" ] && export BYTETABLE_TOUR_SIZE="$2"
 GDK_BACKEND=x11 BYTETABLE_TOUR="$out" timeout 180 ./build/bytetable-gui tests/fixtures/students.csv > "$out.log" 2>&1
@@ -15,4 +21,5 @@ fails=$(grep -c '^\[check\].* FAIL ' "$out.log")
 echo "exit=$code steps=$(grep -c '^\[tour\] [0-9]' "$out.log") checks=$(grep -c '^\[check\]' "$out.log") failed=$fails gtk_warnings=$(grep -ci warning "$out.log")"
 grep -E '^\[(tour|check)\]' "$out.log"
 [ "$fails" -eq 0 ] || exit 1
+[ "$(grep -ci warning "$out.log")" -eq 0 ] || { echo "GTK printed warnings"; exit 1; }
 exit $code

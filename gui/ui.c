@@ -180,7 +180,9 @@ void ui_notice_set(GtkWidget *notice, MsgKind kind, const char *text)
         ui_set_class(notice, classes[i], i == (int)kind);
     gtk_image_set_from_icon_name(GTK_IMAGE(g_object_get_data(G_OBJECT(notice), "icon")),
                                  icons[kind], GTK_ICON_SIZE_BUTTON);
-    gtk_label_set_text(GTK_LABEL(g_object_get_data(G_OBJECT(notice), "label")), text);
+    char *safe = g_utf8_make_valid(text, -1); /* messages may quote non-UTF-8 file bytes */
+    gtk_label_set_text(GTK_LABEL(g_object_get_data(G_OBJECT(notice), "label")), safe);
+    g_free(safe);
 }
 
 /* Centered icon + title + explanation + one action: shown before there is data. */
@@ -443,7 +445,7 @@ char *ui_choose_file(App *app, const char *title, GtkFileChooserAction action,
         gtk_file_chooser_set_do_overwrite_confirmation(fc, TRUE);
         if (suggested != NULL) {
             char *dir = g_path_get_dirname(suggested);
-            char *base = g_path_get_basename(suggested);
+            char *base = g_filename_display_basename(suggested);
             gtk_file_chooser_set_current_folder(fc, dir);
             gtk_file_chooser_set_current_name(fc, base);
             g_free(dir);

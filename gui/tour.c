@@ -8,8 +8,9 @@
  * gtk_button_clicked(), so the real signal handlers and the real engine run.
  * After each step the window content is saved as a PNG file and the status bar text
  * is printed, so the result can be checked without clicking by hand.
- * Steps 16-19 also print [check] lines (same-file refusal, missing folder,
- * keyboard shortcuts, problem click) that the test script counts.
+ * Steps 15-20 also print [check] lines (corrupted file, same-file refusal,
+ * missing folder, keyboard shortcuts, problem click, non-UTF-8 input) that
+ * the test script counts.
  * (File chooser dialogs and drag and drop are not driven; files come from argv.) */
 #include <stdio.h>
 #include <string.h>
@@ -222,8 +223,24 @@ static gboolean tour_tick(gpointer data)
               (focus == app->sch_combo[col] || gtk_widget_is_ancestor(focus, app->sch_combo[col])), NULL);
         break;
     }
-    case 19:
+    case 19: {
         snapshot(t, "19-problem-jump.png");
+        /* a Latin-1 CSV (not UTF-8) with a non-UTF-8 file name and a duplicate
+         * header: every text GTK shows must still be valid UTF-8 (no warnings) */
+        char *name = g_build_filename(t->dir, "caf\xe9.csv", NULL); /* 0xE9 = Latin-1 e-acute */
+        g_file_set_contents(name, "caf\xe9,caf\xe9\n1,2\n", -1, NULL);
+        app_load_csv(app, name);
+        app_show_page(app, PAGE_SCHEMA);
+        g_free(name);
+        break;
+    }
+    case 20: {
+        snapshot(t, "20-not-utf8.png");
+        const char *verdict = gtk_label_get_text(GTK_LABEL(app->val_text));
+        check(t, "Latin-1 header reported", strstr(verdict, "duplicate column name") != NULL, verdict);
+        check(t, "labels are valid UTF-8", g_utf8_validate(verdict, -1, NULL) &&
+              g_utf8_validate(gtk_label_get_text(GTK_LABEL(app->imp_name)), -1, NULL) &&
+              g_utf8_validate(gtk_label_get_text(GTK_LABEL(app->status_label)), -1, NULL), NULL);
         printf("[tour] checks failed: %d\n", t->failed);
         if (t->failed > 0)
             fprintf(stderr, "GUI checks failed: %d\n", t->failed);
@@ -233,6 +250,7 @@ static gboolean tour_tick(gpointer data)
         g_free(t);
         gtk_widget_destroy(app->window); /* ends gtk_main() */
         return G_SOURCE_REMOVE;
+    }
     }
     return G_SOURCE_CONTINUE;
 }

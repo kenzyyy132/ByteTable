@@ -39,10 +39,12 @@ static void refresh_import(App *app)
     size_t records = csv->row_count - 1;
     char buf[64];
 
-    char *base = g_path_get_basename(app->csv_path);
+    char *base = g_filename_display_basename(app->csv_path);
     gtk_label_set_text(GTK_LABEL(app->imp_name), base);
     g_free(base);
-    gtk_label_set_text(GTK_LABEL(app->imp_path), app->csv_path);
+    char *disp = g_filename_display_name(app->csv_path); /* path bytes -> valid UTF-8 */
+    gtk_label_set_text(GTK_LABEL(app->imp_path), disp);
+    g_free(disp);
     ui_set_size(app->imp_size, app->imp_size_sub, app->csv_size);
     snprintf(buf, sizeof buf, "%zu", records);
     gtk_label_set_text(GTK_LABEL(app->imp_rows), buf);
@@ -267,8 +269,9 @@ static int schema_from_ui(App *app, BtSchema *s, BtError *err)
     for (size_t c = 0; c < app->sch_count; c++) {
         BtType type = gtk_combo_box_get_active(GTK_COMBO_BOX(app->sch_combo[c])) == 0
                           ? BT_TYPE_INT32 : BT_TYPE_STRING;
-        const char *name = header->fields[c];
-        if (bt_schema_add_column(s, name, strlen(name), type, err) < 0)
+        size_t name_len; /* the same trimmed name as bt_suggest_schema */
+        const char *name = bt_trim_span(header->fields[c], &name_len);
+        if (bt_schema_add_column(s, name, name_len, type, err) < 0)
             return -1;
     }
     return 0;
@@ -282,7 +285,9 @@ static void set_verdict(App *app, MsgKind kind, const char *title, const char *t
         ui_set_class(app->val_verdict, classes[i], i == (int)kind);
     gtk_image_set_from_icon_name(GTK_IMAGE(app->val_icon), icons[kind], GTK_ICON_SIZE_BUTTON);
     gtk_label_set_text(GTK_LABEL(app->val_title), title);
-    gtk_label_set_text(GTK_LABEL(app->val_text), text);
+    char *safe = g_utf8_make_valid(text, -1); /* text may quote non-UTF-8 CSV bytes */
+    gtk_label_set_text(GTK_LABEL(app->val_text), safe);
+    g_free(safe);
 }
 
 /* The "Check" column of the editor: how many listed problems each column has. */
@@ -418,7 +423,8 @@ static gboolean app_validate(App *app)
         snprintf(text, sizeof text, "Every value matches its column type (%zu columns). You can convert now.",
                  schema.column_count);
         set_verdict(app, MSG_OK, title, text);
-        app_status(app, MSG_OK, "Validation passed: %zu records.", app->table.row_count);
+        app_status(app, MSG_OK, "Validation passed: %zu record%s.", app->table.row_count,
+                   PLURAL(app->table.row_count));
     } else {
         snprintf(title, sizeof title, "%zu problem%s found", app->errors.total, app->errors.total == 1 ? "" : "s");
         if (app->errors.total > app->errors.count)
@@ -708,7 +714,7 @@ void convert_refresh_steps(App *app)
         set_step(app, STEP_FILE, NULL, "Not written");
         return;
     }
-    char *base = g_path_get_basename(app->csv_path);
+    char *base = g_filename_display_basename(app->csv_path);
     char *size = ui_size_text(app->csv_size);
     snprintf(buf, sizeof buf, "%s, %s", base, size);
     set_step(app, STEP_SOURCE, "done", buf);
@@ -716,7 +722,7 @@ void convert_refresh_steps(App *app)
     g_free(size);
 
     if (app->val_state == VAL_OK) {
-        snprintf(buf, sizeof buf, "%zu records valid", app->table.row_count);
+        snprintf(buf, sizeof buf, "%zu record%s valid", app->table.row_count, PLURAL(app->table.row_count));
         set_step(app, STEP_VALIDATE, "done", buf);
     } else if (app->val_state == VAL_FAIL) {
         snprintf(buf, sizeof buf, "%zu problem%s", app->errors.total, app->errors.total == 1 ? "" : "s");
@@ -733,7 +739,7 @@ void convert_refresh_steps(App *app)
         g_free(rec);
         g_free(size);
         set_step(app, STEP_ENCODE, "done", buf);
-        base = g_path_get_basename(app->conv_out_path);
+        base = g_filename_display_basename(app->conv_out_path);
         snprintf(buf, sizeof buf, "%s, read back OK", base);
         g_free(base);
         set_step(app, STEP_FILE, "done", buf);
@@ -850,7 +856,9 @@ static void reset_convert(App *app)
         out = g_strdup_printf("%.*s.btbl", (int)(strlen(app->csv_path) - 4), app->csv_path);
     else
         out = g_strdup_printf("%s.btbl", app->csv_path);
-    gtk_entry_set_text(GTK_ENTRY(app->conv_entry), out);
+    char *disp = g_filename_display_name(out); /* an entry holds UTF-8 text */
+    gtk_entry_set_text(GTK_ENTRY(app->conv_entry), disp);
+    g_free(disp);
     g_free(out);
 
     app->conv_done = FALSE;
@@ -876,7 +884,9 @@ static void on_browse_output(GtkWidget *b, gpointer data)
                                 "ByteTable files (*.btbl)", "*.btbl",
                                 current[0] != '\0' ? current : NULL);
     if (path != NULL) {
-        gtk_entry_set_text(GTK_ENTRY(app->conv_entry), path);
+        char *disp = g_filename_display_name(path);
+        gtk_entry_set_text(GTK_ENTRY(app->conv_entry), disp);
+        g_free(disp);
         g_free(path);
     }
 }
@@ -893,7 +903,11 @@ static void on_convert(GtkWidget *b, gpointer data)
         app_status(app, MSG_ERROR, "Load a CSV file first (Import CSV).");
         return;
     }
-    char *out = g_strdup(gtk_entry_get_text(GTK_ENTRY(app->conv_entry)));
+    /* entry text (UTF-8) -> file name bytes; the same bytes on a UTF-8 system */
+    const char *text = gtk_entry_get_text(GTK_ENTRY(app->conv_entry));
+    char *out = g_filename_from_utf8(text, -1, NULL, NULL, NULL);
+    if (out == NULL)
+        out = g_strdup(text);
     if (out[0] == '\0') {
         g_free(out);
         ui_notice_set(app->conv_banner, MSG_ERROR, "Choose an output file first.");
@@ -975,14 +989,15 @@ static void on_convert(GtkWidget *b, gpointer data)
         snprintf(msg, sizeof msg, "Both files are exactly %zu bytes.", disk_size);
     gtk_label_set_text(GTK_LABEL(app->conv_summary), msg);
 
-    char *base = g_path_get_basename(out);
-    snprintf(msg, sizeof msg, "Saved %s (%zu bytes) and read it back from disk: %zu records × %zu columns%s.",
-             base, written, app->table.row_count, app->table.schema.column_count,
+    char *base = g_filename_display_basename(out);
+    snprintf(msg, sizeof msg, "Saved %s (%zu bytes) and read it back from disk: %zu record%s × %zu column%s%s.",
+             base, written, app->table.row_count, PLURAL(app->table.row_count),
+             app->table.schema.column_count, PLURAL(app->table.schema.column_count),
              same_shape ? "" : " — SHAPE MISMATCH");
     g_free(base);
     ui_notice_set(app->conv_banner, same_shape ? MSG_OK : MSG_ERROR, msg);
-    app_status(app, same_shape ? MSG_OK : MSG_ERROR, "Converted %zu records → %s", app->table.row_count,
-               app->conv_out_path);
+    app_status(app, same_shape ? MSG_OK : MSG_ERROR, "Converted %zu record%s → %s", app->table.row_count,
+               PLURAL(app->table.row_count), app->conv_out_path);
     gtk_widget_set_sensitive(app->conv_open_btn, TRUE);
     gtk_widget_queue_draw(app->conv_chart);
     app_refresh_meta(app);
@@ -1181,6 +1196,7 @@ void app_load_csv(App *app, const char *path)
     rebuild_schema(app);
     reset_convert(app);
     app_refresh_meta(app);
-    app_status(app, MSG_OK, "Loaded %s: %zu records × %zu columns.", path, app->csv.row_count - 1,
-               app->csv.rows[0].count);
+    size_t records = app->csv.row_count - 1, cols = app->csv.rows[0].count;
+    app_status(app, MSG_OK, "Loaded %s: %zu record%s × %zu column%s.", path, records, PLURAL(records),
+               cols, PLURAL(cols));
 }

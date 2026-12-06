@@ -46,8 +46,12 @@ void app_status(App *app, MsgKind kind, const char *fmt, ...)
     static const char *icons[] = {"bt-info-symbolic", "bt-check-symbolic", "bt-error-symbolic"};
     va_list args;
     va_start(args, fmt);
-    char *text = g_strdup_vprintf(fmt, args);
+    char *raw = g_strdup_vprintf(fmt, args);
     va_end(args);
+    /* engine messages may quote CSV bytes that are not UTF-8 (e.g. Latin-1);
+     * GTK needs valid UTF-8, so invalid bytes are shown as U+FFFD */
+    char *text = g_utf8_make_valid(raw, -1);
+    g_free(raw);
 
     gtk_label_set_text(GTK_LABEL(app->status_label), text);
     gtk_widget_set_tooltip_text(app->status_label, text);
@@ -83,11 +87,12 @@ void app_refresh_meta(App *app)
     char buf[160];
 
     if (app->csv_loaded) {
-        char *base = g_path_get_basename(app->csv_path);
+        char *base = g_filename_display_basename(app->csv_path);
         set_seg(app->st_file, base, NULL);
         gtk_header_bar_set_subtitle(GTK_HEADER_BAR(app->header), base);
         g_free(base);
-        snprintf(buf, sizeof buf, "%zu records × %zu columns", app->csv.row_count - 1, app->csv.rows[0].count);
+        size_t records = app->csv.row_count - 1, cols = app->csv.rows[0].count;
+        snprintf(buf, sizeof buf, "%zu record%s × %zu column%s", records, PLURAL(records), cols, PLURAL(cols));
         set_seg(app->st_shape, buf, NULL);
     } else {
         set_seg(app->st_file, "No CSV loaded", NULL);
