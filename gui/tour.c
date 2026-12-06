@@ -334,6 +334,20 @@ static gboolean tour_tick(gpointer data)
     case 24: {
         snapshot(t, "24-write-failed.png");
         check(t, "failed write clears result", no_convert_result(app), banner_text(app));
+        /* the reader shows a file; Convert then overwrites that same file */
+        char *out = g_build_filename(t->dir, "reloaded.btbl", NULL);
+        load_and_convert(t, t->csv, "reloaded.btbl");
+        app_open_binary(app, out);
+        g_free(out);
+        char *path = tour_file(t, "one-row.csv", "a,b\n1,x\n");
+        load_and_convert(t, path, "reloaded.btbl");
+        g_free(path);
+        app_show_page(app, PAGE_READER);
+        break;
+    }
+    case 25: {
+        snapshot(t, "25-reader-reloaded.png");
+        check(t, "reader shows the new file", app->bin_ok && app->bin.row_count == 1, NULL);
         return tour_finish(t);
     }
     }

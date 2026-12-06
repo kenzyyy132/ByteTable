@@ -998,6 +998,11 @@ static void on_convert(GtkWidget *b, gpointer data)
     app->conv_bin_size = disk_size;
     app->conv_layout = layout;
     app->conv_out_path = out; /* the app now owns the string (cleared above) */
+
+    /* The Reader and Hex pages show this same file: load its new bytes, otherwise
+     * they keep showing what was there before the rename replaced it. */
+    if (app->bin_path != NULL && (g_strcmp0(app->bin_path, out) == 0 || bt_same_file(app->bin_path, out)))
+        app_open_binary(app, out);
     show_convert_result(app, written, same_shape);
 }
 
