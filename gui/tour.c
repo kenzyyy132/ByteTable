@@ -56,6 +56,17 @@ static char *tour_file(Tour *t, const char *name, const char *text)
     return path;
 }
 
+/* Load a CSV and convert it to OUT_NAME in the tour folder with the suggested types. */
+static void load_and_convert(Tour *t, const char *csv, const char *out_name)
+{
+    App *app = t->app;
+    char *out = g_build_filename(t->dir, out_name, NULL);
+    app_load_csv(app, csv);
+    gtk_entry_set_text(GTK_ENTRY(app->conv_entry), out);
+    gtk_button_clicked(GTK_BUTTON(app->btn_convert));
+    g_free(out);
+}
+
 /* TRUE if no column of the schema editor says "Valid". */
 static gboolean no_column_valid(App *app)
 {
@@ -63,6 +74,16 @@ static gboolean no_column_valid(App *app)
         if (g_strcmp0(gtk_label_get_text(GTK_LABEL(app->sch_check[c])), "Valid") == 0)
             return FALSE;
     return TRUE;
+}
+
+/* TRUE if the Convert page shows no result: nothing to open, no size, no "done" steps. */
+static gboolean no_convert_result(App *app)
+{
+    GtkStyleContext *enc = gtk_widget_get_style_context(app->step_box[STEP_ENCODE]);
+    GtkStyleContext *file = gtk_widget_get_style_context(app->step_box[STEP_FILE]);
+    return !app->conv_done && app->conv_out_path == NULL && !gtk_widget_get_sensitive(app->conv_open_btn) &&
+           g_strcmp0(gtk_label_get_text(GTK_LABEL(app->conv_m_bin)), "—") == 0 &&
+           !gtk_style_context_has_class(enc, "done") && !gtk_style_context_has_class(file, "done");
 }
 
 static void snapshot(Tour *t, const char *name)
@@ -297,7 +318,24 @@ static gboolean tour_tick(gpointer data)
         snapshot(t, "22-short-row.png");
         check(t, "no Valid after a short row", app->val_state == VAL_FAIL && no_column_valid(app),
               gtk_label_get_text(GTK_LABEL(app->sch_check[0])));
+        /* convert successfully, then change a column type: the result is out of date */
+        app_show_page(app, PAGE_CONVERT);
+        load_and_convert(t, t->csv, "stale.btbl");
+        gtk_combo_box_set_active(GTK_COMBO_BOX(app->sch_combo[1]), 0);
+        break;
+    case 23:
+        snapshot(t, "23-schema-changed.png");
+        check(t, "schema change clears result", no_convert_result(app), NULL);
+        /* convert successfully, then fail a write: the old result must not stay */
+        load_and_convert(t, t->csv, "stale.btbl");
+        gtk_entry_set_text(GTK_ENTRY(app->conv_entry), "/nonexistent-bytetable-dir/out.btbl");
+        gtk_button_clicked(GTK_BUTTON(app->btn_convert));
+        break;
+    case 24: {
+        snapshot(t, "24-write-failed.png");
+        check(t, "failed write clears result", no_convert_result(app), banner_text(app));
         return tour_finish(t);
+    }
     }
     return G_SOURCE_CONTINUE;
 }

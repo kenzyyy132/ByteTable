@@ -22,6 +22,8 @@ void csv_state_free(App *app)
     app->val_state = VAL_NONE;
 }
 
+static void clear_convert_result(App *app); /* Convert page, below */
+
 /* Forget the last validation result (schema or data changed). */
 static void invalidate_table(App *app)
 {
@@ -475,6 +477,9 @@ static void on_schema_changed(GtkComboBox *combo, gpointer data)
     show_errors(app);
     refresh_column_checks(app);
     set_verdict(app, MSG_INFO, "Not validated", "The schema changed. Press Validate to check every record again.");
+    if (app->conv_done) /* a file written with the old types is no longer the result */
+        ui_notice_set(app->conv_banner, MSG_INFO, "The schema changed. Convert again to write a new file.");
+    clear_convert_result(app);
     app_refresh_meta(app);
 }
 
@@ -866,6 +871,30 @@ static gboolean on_chart_draw(GtkWidget *w, cairo_t *cr, gpointer data)
     return FALSE;
 }
 
+/* Forget the shown conversion result: sizes, summary, chart, "done" steps and
+ * "Open in Binary reader". Called when a CSV is loaded, when a column type
+ * changes and at the start of every convert attempt, so the page never shows
+ * an earlier file as the current result. The caller refreshes the steps
+ * (app_refresh_meta). */
+static void clear_convert_result(App *app)
+{
+    app->conv_done = FALSE;
+    g_free(app->conv_out_path);
+    app->conv_out_path = NULL;
+    ui_set_size(app->conv_m_csv, app->conv_m_csv_sub, app->csv_size);
+    gtk_label_set_text(GTK_LABEL(app->conv_m_bin), "—");
+    gtk_label_set_text(GTK_LABEL(app->conv_m_bin_sub), "not written yet");
+    gtk_label_set_text(GTK_LABEL(app->conv_m_diff), "—");
+    gtk_label_set_text(GTK_LABEL(app->conv_m_diff_sub), " ");
+    ui_set_class(app->conv_m_diff, "up", FALSE);
+    ui_set_class(app->conv_m_diff, "down", FALSE);
+    gtk_label_set_text(GTK_LABEL(app->conv_m_shape), "—");
+    gtk_label_set_text(GTK_LABEL(app->conv_summary), "");
+    gtk_widget_set_sensitive(app->conv_open_btn, FALSE);
+    gtk_widget_queue_draw(app->conv_chart);
+}
+
+/* A new CSV was loaded: suggest an output name next to it and clear the result. */
 static void reset_convert(App *app)
 {
     char *out;
@@ -878,18 +907,9 @@ static void reset_convert(App *app)
     g_free(disp);
     g_free(out);
 
-    app->conv_done = FALSE;
-    ui_set_size(app->conv_m_csv, app->conv_m_csv_sub, app->csv_size);
-    gtk_label_set_text(GTK_LABEL(app->conv_m_bin), "—");
-    gtk_label_set_text(GTK_LABEL(app->conv_m_bin_sub), "not written yet");
-    gtk_label_set_text(GTK_LABEL(app->conv_m_diff), "—");
-    gtk_label_set_text(GTK_LABEL(app->conv_m_diff_sub), " ");
-    gtk_label_set_text(GTK_LABEL(app->conv_m_shape), "—");
-    gtk_label_set_text(GTK_LABEL(app->conv_summary), "");
-    gtk_widget_set_sensitive(app->conv_open_btn, FALSE);
+    clear_convert_result(app);
     ui_notice_set(app->conv_banner, MSG_INFO,
                   "Validation runs automatically before anything is written.");
-    gtk_widget_queue_draw(app->conv_chart);
 }
 
 static void on_browse_output(GtkWidget *b, gpointer data)
@@ -908,6 +928,8 @@ static void on_browse_output(GtkWidget *b, gpointer data)
     }
 }
 
+static void show_convert_result(App *app, size_t written, gboolean same_shape);
+
 static void on_convert(GtkWidget *b, gpointer data)
 {
     (void)b;
@@ -920,6 +942,10 @@ static void on_convert(GtkWidget *b, gpointer data)
         app_status(app, MSG_ERROR, "Load a CSV file first (Import CSV).");
         return;
     }
+    /* a new attempt: the result of an earlier one is no longer shown */
+    clear_convert_result(app);
+    app_refresh_meta(app);
+
     /* entry text (UTF-8) -> file name bytes; the same bytes on a UTF-8 system */
     const char *text = gtk_entry_get_text(GTK_ENTRY(app->conv_entry));
     char *out = g_filename_from_utf8(text, -1, NULL, NULL, NULL);
@@ -971,8 +997,16 @@ static void on_convert(GtkWidget *b, gpointer data)
     app->conv_csv_size = app->csv_size;
     app->conv_bin_size = disk_size;
     app->conv_layout = layout;
-    g_free(app->conv_out_path);
-    app->conv_out_path = out; /* the app now owns the string */
+    app->conv_out_path = out; /* the app now owns the string (cleared above) */
+    show_convert_result(app, written, same_shape);
+}
+
+/* Fill the Convert page from the successful conversion stored in app->conv_*. */
+static void show_convert_result(App *app, size_t written, gboolean same_shape)
+{
+    char msg[512];
+    size_t disk_size = app->conv_bin_size;
+    const char *out = app->conv_out_path;
 
     ui_set_size(app->conv_m_csv, app->conv_m_csv_sub, app->csv_size);
     ui_set_size(app->conv_m_bin, app->conv_m_bin_sub, disk_size);
