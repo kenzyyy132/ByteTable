@@ -8,7 +8,9 @@
 #include "schema.h"
 
 /* One typed cell. For INT32 only i32 is used; for STRING only str/str_len.
- * str is a heap copy owned by the table, NUL-terminated, str_len <= 65535. */
+ * str is a heap copy owned by the table, NUL-terminated, str_len <= 65535,
+ * with no NUL byte inside (CSV cannot contain one, the reader rejects one),
+ * so strlen(str) == str_len. */
 typedef struct {
     int32_t i32;
     uint16_t str_len;

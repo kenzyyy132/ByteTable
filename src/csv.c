@@ -89,6 +89,7 @@ void csv_free(CsvTable *table)
     table->rows = NULL;
     table->row_count = 0;
     table->capacity = 0;
+    table->blank_lines = 0;
 }
 
 /* ---------- the parser: a state machine over the bytes ---------- */
@@ -105,6 +106,7 @@ int csv_parse(const char *data, size_t len, CsvTable *out, BtError *err)
     out->rows = NULL;
     out->row_count = 0;
     out->capacity = 0;
+    out->blank_lines = 0;
 
     FieldBuf fb = {NULL, 0, 0};
     CsvRow row = {NULL, 0, 0, 1};
@@ -119,17 +121,15 @@ int csv_parse(const char *data, size_t len, CsvTable *out, BtError *err)
         (unsigned char)data[2] == 0xBF)
         i = 3;
 
-    /* The two actions used by several states: */
+    /* The two actions used by several states. They are macros (not functions)
+     * because they jump to the shared clean-up code at "fail" / "nomem" at the
+     * end, so every error path frees fb, row and out in one place. They use the
+     * locals row, fb, out, err, total_cells and row_was_quoted. */
 #define END_FIELD()                                                                   \
     do {                                                                              \
         if (row.count >= BT_MAX_COLUMNS) {                                            \
             bt_error_set(err, BT_ERR_LIMIT, row.line, -1,                             \
                          "line %zu: more than %d fields", row.line, BT_MAX_COLUMNS);   \
-            goto fail;                                                                \
-        }                                                                             \
-        if (++total_cells > BT_MAX_CELLS) {                                           \
-            bt_error_set(err, BT_ERR_LIMIT, row.line, -1,                             \
-                         "CSV has more than %zu fields in total", BT_MAX_CELLS);        \
             goto fail;                                                                \
         }                                                                             \
         if (row_push_field(&row, &fb) < 0)                                            \
@@ -142,8 +142,17 @@ int csv_parse(const char *data, size_t len, CsvTable *out, BtError *err)
         /* A line with one empty unquoted field is a blank line: skip it. */          \
         if (row.count == 1 && row.fields[0][0] == '\0' && !row_was_quoted) {          \
             row_free(&row);                                                           \
-        } else if (table_push_row(out, &row) < 0) {                                   \
-            goto nomem;                                                               \
+            out->blank_lines++;                                                       \
+        } else {                                                                      \
+            /* data rows count toward the cell limit, the header row does not */      \
+            if (out->row_count > 0 && (total_cells += row.count) > BT_MAX_CELLS) {    \
+                bt_error_set(err, BT_ERR_LIMIT, row.line, -1,                         \
+                             "line %zu: more than %zu data fields in total",          \
+                             row.line, BT_MAX_CELLS);                                 \
+                goto fail;                                                            \
+            }                                                                         \
+            if (table_push_row(out, &row) < 0)                                        \
+                goto nomem;                                                           \
         }                                                                             \
         row_was_quoted = 0;                                                           \
     } while (0)
@@ -158,10 +167,12 @@ int csv_parse(const char *data, size_t len, CsvTable *out, BtError *err)
             goto fail;
         }
 
-        /* A record break is "\r\n", "\n" or a lone "\r". */
+        /* A record break is "\r\n", "\n" or a lone "\r". For CRLF, i++ skips
+         * the '\n' now while c is still '\r': the pair is one line break,
+         * counted once at the end of the loop body. */
         int is_newline = (c == '\n' || c == '\r');
         if (c == '\r' && i + 1 < len && data[i + 1] == '\n')
-            i++; /* treat CRLF as one newline */
+            i++;
 
         switch (state) {
         case ST_FIELD_START:

@@ -12,7 +12,8 @@
 /* Maximum size of any input file we load into memory (decision D5). */
 #define BT_MAX_FILE_SIZE ((size_t)64 * 1024 * 1024)
 
-/* Read a whole regular file into a new heap buffer.
+/* Read a whole regular file into a new heap buffer (a directory, FIFO or
+ * device is refused without waiting).
  * On success: *out_data owns len+1 bytes (an extra '\0' is added after the
  * data for convenience), *out_len = number of file bytes. Caller frees *out_data.
  * Fails if the file is larger than max_size. Returns 0 or -1 (err filled). */
@@ -25,7 +26,9 @@ int bt_write_all(int fd, const uint8_t *data, size_t len);
 
 /* Safely replace path with data: write "<path>.tmp", fsync, close, rename.
  * If anything fails the temp file is removed and an existing file at path
- * is left unchanged. Returns 0 or -1 (err filled). */
+ * is left unchanged. If "<path>.tmp" already exists (file or symlink) it is
+ * not touched and the call fails. A replaced file keeps its permission bits;
+ * a new file gets 0644 minus the umask. Returns 0 or -1 (err filled). */
 int bt_write_file_atomic(const char *path, const uint8_t *data, size_t len,
                          BtError *err);
 

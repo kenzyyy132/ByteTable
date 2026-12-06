@@ -40,6 +40,18 @@ int bt_schema_add_column(BtSchema *schema, const char *name, size_t name_len,
                      schema->column_count + 1, name_len, BT_MAX_NAME_LEN);
         return -1;
     }
+    if (name[0] == ' ' || name[name_len - 1] == ' ') {
+        bt_error_set(err, BT_ERR_SCHEMA, 0, (long)schema->column_count,
+                     "column %zu name starts or ends with a space", schema->column_count + 1);
+        return -1;
+    }
+    if (name_len >= 3 && (unsigned char)name[0] == 0xEF && (unsigned char)name[1] == 0xBB &&
+        (unsigned char)name[2] == 0xBF) {
+        bt_error_set(err, BT_ERR_SCHEMA, 0, (long)schema->column_count,
+                     "column %zu name starts with a byte order mark (EF BB BF)",
+                     schema->column_count + 1);
+        return -1;
+    }
     for (size_t i = 0; i < name_len; i++) {
         unsigned char c = (unsigned char)name[i];
         if (c < 0x20 || c == 0x7F || c == ',' || c == ':') {
@@ -69,6 +81,19 @@ int bt_schema_add_column(BtSchema *schema, const char *name, size_t name_len,
     col->type = type;
     schema->column_count++;
     return 0;
+}
+
+const char *bt_trim_span(const char *s, size_t *len)
+{
+    size_t n = strlen(s);
+    while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\t'))
+        n--;
+    while (n > 0 && (*s == ' ' || *s == '\t')) {
+        s++;
+        n--;
+    }
+    *len = n;
+    return s;
 }
 
 /* Move [*start, *end) inward past spaces and tabs. */

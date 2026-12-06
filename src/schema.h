@@ -28,7 +28,8 @@ typedef struct {
 void bt_schema_init(BtSchema *schema);
 
 /* Append one column after checking: name length 1..64, no control characters,
- * no ',' or ':' (they separate the schema text), unique name, column limit.
+ * no ',' or ':' (they separate the schema text), no space at the start or end,
+ * no UTF-8 byte order mark at the start, unique name, column limit.
  * name does not need to be NUL-terminated: name_len bytes are used. */
 int bt_schema_add_column(BtSchema *schema, const char *name, size_t name_len,
                          BtType type, BtError *err);
@@ -36,6 +37,10 @@ int bt_schema_add_column(BtSchema *schema, const char *name, size_t name_len,
 /* Parse text such as "id:int32, name:string". Spaces around names and types
  * are ignored. Returns 0 or -1 (err filled). */
 int bt_schema_parse(const char *text, BtSchema *out, BtError *err);
+
+/* s without the spaces and tabs around it: returns the start, *len the length.
+ * CSV header fields are trimmed this way before they become column names. */
+const char *bt_trim_span(const char *s, size_t *len);
 
 /* Write the schema back as "id:int32,name:string" into buf (capacity cap).
  * Returns 0, or -1 if buf is too small. */

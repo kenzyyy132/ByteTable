@@ -17,7 +17,10 @@ int bt_read_file(const char *path, size_t max_size,
     *out_data = NULL;
     *out_len = 0;
 
-    int fd = open(path, O_RDONLY);
+    /* O_NONBLOCK: opening a FIFO (named pipe) would otherwise wait forever for
+     * a writer. The S_ISREG check below rejects it; for a regular file the
+     * flag has no effect and is cleared again after that check. */
+    int fd = open(path, O_RDONLY | O_NONBLOCK);
     if (fd < 0) {
         /* Read errno immediately, before any other call can change it. */
         bt_error_set(err, BT_ERR_IO, 0, -1, "cannot open '%s': %s", path, strerror(errno));
@@ -35,6 +38,9 @@ int bt_read_file(const char *path, size_t max_size,
         close(fd);
         return -1;
     }
+    int flags = fcntl(fd, F_GETFL);
+    if (flags >= 0)
+        fcntl(fd, F_SETFL, flags & ~O_NONBLOCK);
     if ((uintmax_t)st.st_size > (uintmax_t)max_size) {
         bt_error_set(err, BT_ERR_LIMIT, 0, -1, "'%s' is too large (%jd bytes, limit %zu)",
                      path, (intmax_t)st.st_size, max_size);
@@ -44,6 +50,8 @@ int bt_read_file(const char *path, size_t max_size,
 
     /* +1 for the '\0' we add at the end, +1 so the final read() that returns
      * 0 (EOF) has room and we do not double the buffer just to detect EOF.
+     * Example: a 5-byte file gets capacity 7; reads fill len = 5, the next
+     * read is asked for 7 - 1 - 5 = 1 byte and returns 0 (EOF), data[5] = '\0'.
      * st_size is only a hint: the loop stops at EOF and checks the limit. */
     size_t capacity = (size_t)st.st_size + 2;
     uint8_t *data = malloc(capacity);
@@ -157,10 +165,29 @@ int bt_write_file_atomic(const char *path, const uint8_t *data, size_t len,
         return -1;
     }
 
-    /* O_TRUNC: if an old temp file was left behind, start from empty. */
-    int fd = open(tmp_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    /* The new file keeps the permissions of the file it replaces (a private
+     * 0600 output must not become readable by everyone). */
+    struct stat old;
+    int keep_mode = stat(path, &old) == 0 && S_ISREG(old.st_mode);
+
+    /* O_EXCL: create a new file or fail. Something already at the temp path is
+     * never reused: a symlink there would make us overwrite the file it points
+     * to, and a regular file there could be someone's data (even the input). */
+    int fd = open(tmp_path, O_WRONLY | O_CREAT | O_EXCL, 0644);
     if (fd < 0) {
-        bt_error_set(err, BT_ERR_IO, 0, -1, "cannot create '%s': %s", tmp_path, strerror(errno));
+        if (errno == EEXIST)
+            bt_error_set(err, BT_ERR_IO, 0, -1,
+                         "cannot create temporary file '%s': it already exists and is never "
+                         "overwritten (move it away or choose another output name)", tmp_path);
+        else
+            bt_error_set(err, BT_ERR_IO, 0, -1, "cannot create '%s': %s", tmp_path, strerror(errno));
+        return -1;
+    }
+    if (keep_mode && fchmod(fd, old.st_mode & 07777) < 0) {
+        bt_error_set(err, BT_ERR_IO, 0, -1, "cannot set permissions of '%s': %s", tmp_path,
+                     strerror(errno));
+        close(fd);
+        unlink(tmp_path);
         return -1;
     }
 

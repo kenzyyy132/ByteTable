@@ -76,6 +76,18 @@ void test_csv(void)
     CHECK(t.row_count == 2 && field_is(&t, 1, 0, ""));
     csv_free(&t);
 
+    /* blank lines are skipped but counted (the CLI warns about them in a
+     * one-column file, where they could have meant empty values) */
+    {
+        CsvTable t;
+        BtError err;
+        const char *text = "\nn\n1\n\n2\n\r\n";
+        CHECK(csv_parse(text, strlen(text), &t, &err) == 0);
+        CHECK(t.row_count == 3 && t.blank_lines == 3);
+        csv_free(&t);
+        CHECK(t.blank_lines == 0);
+    }
+
     /* UTF-8 BOM skipped, UTF-8 text kept as bytes */
     CHECK(PARSE("\xEF\xBB\xBFname\n\xd9\x85\xd9\x86\xd9\x89\n", &t, &err) == 0);
     CHECK(field_is(&t, 0, 0, "name"));

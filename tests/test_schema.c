@@ -53,6 +53,24 @@ void test_schema(void)
     CHECK(bt_schema_add_column(&s, "extra", 5, BT_TYPE_STRING, &err) == -1);
     CHECK(err.code == BT_ERR_SCHEMA);
 
+    /* a name never starts or ends with a space, nor starts with a BOM: header fields
+     * are trimmed first, so the schema text always gives back the same names */
+    {
+        BtSchema s;
+        BtError err;
+        size_t n;
+        bt_schema_init(&s);
+        CHECK(bt_schema_add_column(&s, " id", 3, BT_TYPE_INT32, &err) == -1);
+        CHECK(bt_schema_add_column(&s, "id ", 3, BT_TYPE_INT32, &err) == -1);
+        CHECK(bt_schema_add_column(&s, " ", 1, BT_TYPE_INT32, &err) == -1);
+        CHECK(bt_schema_add_column(&s, "\xef\xbb\xbfid", 5, BT_TYPE_INT32, &err) == -1);
+        CHECK(bt_schema_add_column(&s, "first name", 10, BT_TYPE_STRING, &err) == 0);
+        const char *p = bt_trim_span(" \t name \t", &n);
+        CHECK(n == 4 && memcmp(p, "name", 4) == 0);
+        p = bt_trim_span("   ", &n);
+        CHECK(n == 0);
+    }
+
     /* control character in name rejected; UTF-8 and spaces allowed */
     bt_schema_init(&s);
     CHECK(bt_schema_add_column(&s, "a\tb", 3, BT_TYPE_INT32, &err) == -1);

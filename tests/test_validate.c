@@ -23,6 +23,24 @@ static int run_validate(const char *csv_text, const char *schema_text, BtTable *
     return rc;
 }
 
+/* Is s well-formed UTF-8? The lead byte gives the length (0xxxxxxx = 1,
+ * 110xxxxx = 2, 1110xxxx = 3, 11110xxx = 4); each next byte must be 10xxxxxx. */
+static int utf8_ok(const char *s)
+{
+    const unsigned char *p = (const unsigned char *)s;
+    while (*p != '\0') {
+        int n = *p < 0x80 ? 1 : (*p & 0xE0) == 0xC0 ? 2 : (*p & 0xF0) == 0xE0 ? 3
+              : (*p & 0xF8) == 0xF0 ? 4 : 0;
+        if (n == 0)
+            return 0;
+        for (int i = 1; i < n; i++)
+            if ((p[i] & 0xC0) != 0x80) /* also stops at the final '\0' */
+                return 0;
+        p += n;
+    }
+    return 1;
+}
+
 void test_validate(void)
 {
     int32_t v = 0;
@@ -73,6 +91,42 @@ void test_validate(void)
     CHECK(g_errors.items[0].line == 1);
     CHECK(run_validate("id\n1\n", "id:int32,name:string", &t) == -1);
 
+    /* spaces around header names are ignored, as in the schema text, so the schema
+     * that "suggest" prints for "id, name" validates the same file again;
+     * values keep their spaces */
+    CHECK(run_validate("id, name\n1, Ali\n", "id:int32, name:string", &t) == 0);
+    CHECK(t.row_count == 1 && strcmp(bt_table_cell(&t, 0, 1)->str, " Ali") == 0);
+    bt_table_free(&t);
+    {
+        CsvTable csv;
+        BtSchema s;
+        BtError err;
+        const char *text = "id, name\n1,x\n";
+        CHECK(csv_parse(text, strlen(text), &csv, &err) == 0);
+        CHECK(bt_suggest_schema(&csv, &s, &err) == 0 && strcmp(s.columns[1].name, "name") == 0);
+        CHECK(bt_validate_csv(&csv, &s, &t, &g_errors) == 0);
+        bt_table_free(&t);
+        csv_free(&csv);
+    }
+
+    /* quoted values in messages are never cut inside a UTF-8 character:
+     * "x" + 30 Arabic letters (2 bytes each) puts the 40-byte cut inside a letter */
+    {
+        char csv[128] = "n\nx";
+        for (int i = 0; i < 30; i++)
+            strcat(csv, "\xd8\xb9");
+        strcat(csv, "\n");
+        CHECK(run_validate(csv, "n:int32", &t) == -1);
+        CHECK(utf8_ok(g_errors.items[0].message));
+        CHECK(strstr(g_errors.items[0].message, "...\" is not a valid int32") != NULL);
+        char hdr[160] = "x"; /* same for the 64-byte cut of a header name */
+        for (int i = 0; i < 40; i++)
+            strcat(hdr, "\xd8\xb9");
+        strcat(hdr, "\n1\n");
+        CHECK(run_validate(hdr, "y:int32", &t) == -1);
+        CHECK(utf8_ok(g_errors.items[0].message));
+    }
+
     /* T-VAL-01/02 missing and extra columns, reported with line numbers; all errors collected */
     CHECK(run_validate("a,b\n1,2\n3\n4,5,6\nx,7\n", "a:int32,b:int32", &t) == -1);
     CHECK(g_errors.total == 3);
@@ -85,6 +139,9 @@ void test_validate(void)
     {
         size_t rows = 120;
         char *csv = malloc(8 + rows * 3);
+        CHECK(csv != NULL);
+        if (csv == NULL)
+            return;
         strcpy(csv, "a\n");
         for (size_t i = 0; i < rows; i++)
             strcat(csv, "x\n");
@@ -98,6 +155,9 @@ void test_validate(void)
     {
         size_t n = 65536;
         char *csv = malloc(n + 16);
+        CHECK(csv != NULL);
+        if (csv == NULL)
+            return;
         strcpy(csv, "s\n");
         memset(csv + 2, 'a', n);
         strcpy(csv + 2 + n, "\n");

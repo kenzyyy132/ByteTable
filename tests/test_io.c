@@ -116,6 +116,51 @@ void test_io(void)
         unlink(path);
     }
 
+    /* An existing "<path>.tmp" (a symlink, or someone's file) is never written
+     * through or replaced: the write fails and every file stays as it was. */
+    {
+        char victim[600];
+        snprintf(path, sizeof path, "%s/out.btbl", dir);
+        snprintf(tmp_path, sizeof tmp_path, "%s.tmp", path);
+        snprintf(victim, sizeof victim, "%s/victim.txt", dir);
+        CHECK(write_text(victim, "keep me\n") == 0);
+        CHECK(symlink(victim, tmp_path) == 0);
+        CHECK(bt_write_file_atomic(path, (const uint8_t *)"new", 3, &err) == -1 && err.code == BT_ERR_IO);
+        CHECK(bt_read_file(victim, BT_MAX_FILE_SIZE, &data, &len, &err) == 0);
+        CHECK(len == 8 && memcmp(data, "keep me\n", 8) == 0);
+        free(data);
+        CHECK(access(path, F_OK) != 0); /* nothing created */
+        unlink(tmp_path);
+
+        CHECK(write_text(tmp_path, "notes") == 0); /* a regular file at the temp path */
+        CHECK(bt_write_file_atomic(path, (const uint8_t *)"new", 3, &err) == -1);
+        CHECK(bt_read_file(tmp_path, BT_MAX_FILE_SIZE, &data, &len, &err) == 0 && len == 5);
+        free(data);
+        unlink(tmp_path);
+        unlink(victim);
+        CHECK(bt_write_file_atomic(path, (const uint8_t *)"new", 3, &err) == 0); /* path free again */
+        unlink(path);
+    }
+
+    /* a replaced file keeps its permission bits (a private 0600 file stays private) */
+    {
+        struct stat st;
+        snprintf(path, sizeof path, "%s/private.btbl", dir);
+        CHECK(write_text(path, "old") == 0);
+        chmod(path, 0600);
+        CHECK(write_text(path, "new data") == 0);
+        CHECK(stat(path, &st) == 0 && (st.st_mode & 0777) == 0600);
+        unlink(path);
+    }
+
+    /* a FIFO is refused at once (opening it normally waits for a writer forever) */
+    snprintf(path, sizeof path, "%s/pipe.csv", dir);
+    if (mkfifo(path, 0600) == 0) {
+        CHECK(bt_read_file(path, BT_MAX_FILE_SIZE, &data, &len, &err) == -1);
+        CHECK(err.code == BT_ERR_IO && strstr(err.message, "not a regular file") != NULL);
+        unlink(path);
+    }
+
     snprintf(path, sizeof path, "%s/a.txt", dir);
     unlink(path);
     rmdir(dir);

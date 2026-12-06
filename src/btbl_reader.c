@@ -50,7 +50,8 @@ static int rd_u32(ByteReader *br, uint32_t *out)
 }
 
 /* uint32 bits -> int32 without implementation-defined conversion:
- * values above INT32_MAX are negative numbers in two's complement. */
+ * values above INT32_MAX are negative numbers in two's complement.
+ * Examples: 0x00000065 -> 101, 0xFFFFFFFF -> -1, 0x80000000 -> INT32_MIN. */
 static int32_t u32_to_i32(uint32_t u)
 {
     if (u <= 0x7FFFFFFFu)
@@ -120,7 +121,9 @@ int btbl_decode(const uint8_t *data, size_t len, BtTable *out,
     size_t schema_end = br.pos;
 
     /* ---- sanity check BEFORE allocating: a corrupted row_count such as
-     *      4 billion must not make us allocate gigabytes. ---- */
+     *      4 billion must not make us allocate gigabytes. Every row needs at
+     *      least min_row_size bytes (>= 2, so no division by zero); dividing
+     *      instead of computing row_count * min_row_size cannot overflow. ---- */
     if (row_count > remaining(&br) / min_row_size) {
         bt_error_set(err, BT_ERR_FORMAT, 0, -1,
                      "header says %lu rows, but only %zu bytes of data remain (truncated or corrupted)",
@@ -147,6 +150,14 @@ int btbl_decode(const uint8_t *data, size_t len, BtTable *out,
                 uint16_t slen;
                 if (rd_u16(&br, &slen) < 0 || remaining(&br) < slen) {
                     ok = 0;
+                } else if (slen > 0 && memchr(data + br.pos, '\0', slen) != NULL) {
+                    /* CSV text cannot contain NUL, so the writer never stores one.
+                     * Rejecting it keeps every decoded string a normal C string
+                     * (strlen == str_len), so nothing can be cut short when printed. */
+                    bt_error_set(err, BT_ERR_FORMAT, r + 1, (long)c,
+                                 "row %zu, column '%s': string contains a NUL byte", r + 1, col->name);
+                    bt_table_free(out);
+                    return -1;
                 } else {
                     v->str = malloc((size_t)slen + 1);
                     if (v->str == NULL) {
@@ -201,7 +212,8 @@ int btbl_load(const char *path, BtTable *out, BtFileLayout *layout, BtError *err
 
 void bt_hex_line(const uint8_t *data, size_t len, size_t offset, char *out, size_t cap)
 {
-    size_t n = len - offset < 16 ? len - offset : 16;
+    /* offset >= len gives a line with no bytes (no unsigned wrap-around) */
+    size_t n = offset >= len ? 0 : (len - offset < 16 ? len - offset : 16);
     size_t used = 0;
     int w;
 

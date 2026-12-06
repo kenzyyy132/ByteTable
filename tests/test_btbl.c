@@ -65,6 +65,10 @@ void test_btbl(void)
     int all_rejected = 1;
     for (size_t n = 0; n < sizeof expected_bytes; n++) {
         uint8_t *copy = malloc(n > 0 ? n : 1);
+        if (copy == NULL) {
+            all_rejected = 0; /* cannot run this case: count it as a failure */
+            break;
+        }
         memcpy(copy, expected_bytes, n);
         if (btbl_decode(copy, n, &back, NULL, &err) != -1 || err.code != BT_ERR_FORMAT)
             all_rejected = 0;
@@ -104,6 +108,54 @@ void test_btbl(void)
         bad[8] = bad[9] = bad[10] = bad[11] = 0xFF; /* 4294967295 rows */
         CHECK(btbl_decode(bad, sizeof bad, &back, NULL, &err) == -1);
         CHECK(err.code == BT_ERR_FORMAT);
+    }
+
+    /* T-BIN-06 a NUL byte inside a string is rejected by the reader and the writer:
+     * CSV text cannot contain one, and a decoded string must print in full */
+    {
+        static const uint8_t nul_str[] = {
+            0x42, 0x54, 0x42, 0x4C, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, /* 1 col, 1 row */
+            0x02, 0x01, 0x73,                                                       /* STRING "s" */
+            0x03, 0x00, 0x61, 0x00, 0x62,                                           /* "a\0b" */
+        };
+        CHECK(btbl_decode(nul_str, sizeof nul_str, &back, NULL, &err) == -1);
+        CHECK(err.code == BT_ERR_FORMAT && err.line == 1);
+        CHECK(make_table("s\nab\n", "s:string", &t) == 0);
+        bt_table_cell(&t, 0, 0)->str[1] = '\0'; /* now "a\0" with str_len 2 */
+        CHECK(btbl_encode(&t, &data, &len, &err) == -1 && data == NULL);
+        bt_table_free(&t);
+    }
+
+    /* T-BIN-07 the writer refuses a file larger than BT_MAX_FILE_SIZE (64 MiB),
+     * because no reader would accept it: 1025 strings of 65535 bytes = 67 MB.
+     * All cells point at ONE buffer to keep the test small; the pointers are
+     * reset before bt_table_free so the buffer is freed only once. */
+    {
+        BtSchema s;
+        size_t rows = 1025;
+        CHECK(bt_schema_parse("s:string", &s, &err) == 0);
+        CHECK(bt_table_create(&t, &s, rows, &err) == 0);
+        char *big = malloc(65535);
+        CHECK(big != NULL);
+        if (big != NULL) {
+            memset(big, 'x', 65535);
+            for (size_t r = 0; r < rows; r++) {
+                bt_table_cell(&t, r, 0)->str = big;
+                bt_table_cell(&t, r, 0)->str_len = 65535;
+            }
+            CHECK(btbl_encode(&t, &data, &len, &err) == -1 && err.code == BT_ERR_LIMIT && data == NULL);
+            for (size_t r = 0; r < rows; r++)
+                bt_table_cell(&t, r, 0)->str = NULL;
+            free(big);
+        }
+        bt_table_free(&t);
+    }
+
+    /* bt_hex_line with offset past the end prints no bytes (no wrap-around read) */
+    {
+        char hl[96];
+        bt_hex_line(expected_bytes, 4, 16, hl, sizeof hl);
+        CHECK(strncmp(hl, "00000010", 8) == 0 && strstr(hl, "||") != NULL);
     }
 
     /* T-RT-01 round trip: negatives, limits, empty strings, quotes, UTF-8, multiline */

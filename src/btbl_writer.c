@@ -58,14 +58,31 @@ int btbl_encode(const BtTable *t, uint8_t **out_data, size_t *out_len, BtError *
         return -1;
     }
 
-    /* Pass 1: compute the exact file size. */
+    /* Pass 1: compute the exact file size, and refuse a string with a NUL byte
+     * inside: the reader rejects those, and a file we write must always be readable. */
     size_t total = BTBL_HEADER_SIZE;
     for (size_t c = 0; c < s->column_count; c++)
         if (add_size(&total, 2 + strlen(s->columns[c].name)) < 0)
             goto too_big;
-    for (size_t r = 0; r < t->row_count; r++)
+    for (size_t r = 0; r < t->row_count; r++) {
+        for (size_t c = 0; c < s->column_count; c++) {
+            const BtValue *v = bt_table_cell_const(t, r, c);
+            if (s->columns[c].type == BT_TYPE_STRING && v->str_len > 0 &&
+                memchr(v->str, '\0', v->str_len) != NULL) {
+                bt_error_set(err, BT_ERR_VALIDATION, r + 1, (long)c,
+                             "row %zu, column '%s': string contains a NUL byte", r + 1,
+                             s->columns[c].name);
+                return -1;
+            }
+        }
         if (add_size(&total, btbl_row_size(t, r)) < 0)
             goto too_big;
+    }
+    if (total > BT_MAX_FILE_SIZE) { /* readers refuse larger files (bt_read_file limit) */
+        bt_error_set(err, BT_ERR_LIMIT, 0, -1, "the .btbl file would be %zu bytes; the limit is %zu",
+                     total, BT_MAX_FILE_SIZE);
+        return -1;
+    }
 
     uint8_t *buf = malloc(total);
     if (buf == NULL) {

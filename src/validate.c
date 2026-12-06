@@ -37,12 +37,44 @@ BtIntResult bt_parse_int32(const char *text, int32_t *out)
     return BT_INT_OK;
 }
 
+/* How many bytes of text to quote in a message: at most max, and never half of
+ * a UTF-8 character (Arabic letters are 2 bytes, emoji 4). Bytes 10xxxxxx,
+ * i.e. (b & 0xC0) == 0x80, continue the character before them, so while
+ * text[n] is one of them we cut earlier. */
+static int quote_len(const char *text, size_t max)
+{
+    size_t n = strlen(text);
+    if (n <= max)
+        return (int)n;
+    n = max;
+    while (n > 0 && ((unsigned char)text[n] & 0xC0) == 0x80)
+        n--;
+    return (int)n;
+}
+
+/* "..." after a quoted value that was shortened, "" otherwise. */
+static const char *more(const char *text, size_t max)
+{
+    return strlen(text) > max ? "..." : "";
+}
+
 static void add_error(BtErrorList *errors, BtErrorCode code, size_t line, long column,
                       const char *fmt_msg)
 {
     BtError e;
     bt_error_set(&e, code, line, column, "%s", fmt_msg);
     bt_error_list_add(errors, &e);
+}
+
+/* A header field and a column name match if they are equal without the spaces
+ * and tabs around them. bt_schema_parse trims names the same way, so the schema
+ * that "suggest" prints for a header such as "id, name" validates that header. */
+static int same_name(const char *a, const char *b)
+{
+    size_t na, nb;
+    const char *pa = bt_trim_span(a, &na);
+    const char *pb = bt_trim_span(b, &nb);
+    return na == nb && memcmp(pa, pb, na) == 0;
 }
 
 /* Check one header row against the schema. Returns number of problems found. */
@@ -58,9 +90,11 @@ static size_t check_header(const CsvRow *header, const BtSchema *schema, BtError
         return 1;
     }
     for (size_t c = 0; c < header->count; c++) {
-        if (strcmp(header->fields[c], schema->columns[c].name) != 0) {
-            snprintf(msg, sizeof msg, "line %zu (header), column %zu: expected name '%s' but found '%.64s'",
-                     header->line, c + 1, schema->columns[c].name, header->fields[c]);
+        if (!same_name(header->fields[c], schema->columns[c].name)) {
+            const char *found = header->fields[c];
+            snprintf(msg, sizeof msg, "line %zu (header), column %zu: expected name '%s' but found '%.*s%s'",
+                     header->line, c + 1, schema->columns[c].name, quote_len(found, 64), found,
+                     more(found, 64));
             add_error(errors, BT_ERR_VALIDATION, header->line, (long)c, msg);
             problems++;
         }
@@ -111,8 +145,8 @@ int bt_validate_csv(const CsvTable *csv, const BtSchema *schema,
                     const char *why = res == BT_INT_EMPTY ? "is empty (int32 required)"
                                     : res == BT_INT_OVERFLOW ? "is outside the int32 range"
                                     : "is not a valid int32";
-                    snprintf(msg, sizeof msg, "line %zu, column '%s': value \"%.40s\" %s",
-                             row->line, col->name, text, why);
+                    snprintf(msg, sizeof msg, "line %zu, column '%s': value \"%.*s%s\" %s",
+                             row->line, col->name, quote_len(text, 40), text, more(text, 40), why);
                     add_error(errors, BT_ERR_VALIDATION, row->line, (long)c, msg);
                 }
             } else { /* BT_TYPE_STRING */
@@ -158,8 +192,9 @@ int bt_suggest_schema(const CsvTable *csv, BtSchema *out, BtError *err)
             if (c >= row->count || bt_parse_int32(row->fields[c], &dummy) != BT_INT_OK)
                 all_int = 0;
         }
-        const char *name = header->fields[c];
-        if (bt_schema_add_column(out, name, strlen(name),
+        size_t name_len;
+        const char *name = bt_trim_span(header->fields[c], &name_len); /* "id, name" -> "name" */
+        if (bt_schema_add_column(out, name, name_len,
                                  all_int ? BT_TYPE_INT32 : BT_TYPE_STRING, err) < 0)
             return -1;
     }
