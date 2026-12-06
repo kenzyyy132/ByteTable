@@ -5,7 +5,8 @@
 #   make test       unit tests + end-to-end CLI tests
 #   make sanitize   rebuild into build-san/ with ASan + UBSan and run all tests
 #   make run-gui    start the GUI
-#   make clean      delete build/ and build-san/
+#   make bench      timing and memory benchmark (bench/bench.sh, docs/BENCHMARKS.md)
+#   make clean      delete build/, build-san/ and build-bench/
 
 CC       = gcc
 CFLAGS   = -std=c17 -Wall -Wextra -Wpedantic -g -O0 $(EXTRA_CFLAGS)
@@ -37,7 +38,7 @@ GUI   = $(BUILD)/bytetable-gui
 GTK_CFLAGS = $(shell pkg-config --cflags gtk+-3.0)
 GTK_LIBS   = $(shell pkg-config --libs gtk+-3.0)
 
-.PHONY: all core gui test sanitize run-gui clean
+.PHONY: all core gui test sanitize run-gui bench clean
 
 all: core gui
 core: $(CLI) $(TESTS)
@@ -93,8 +94,11 @@ sanitize:
 run-gui: $(GUI)
 	./$(GUI)
 
+bench:
+	bash bench/bench.sh
+
 clean:
-	rm -rf build build-san
+	rm -rf build build-san build-bench
 
 # Rebuild a .o when a header it includes changes (files exist after first build).
 -include $(LIB_OBJ:.o=.d) $(CLI_OBJ:.o=.d) $(TEST_OBJ:.o=.d) $(GUI_OBJ:.o=.d)

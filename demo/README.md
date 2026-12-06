@@ -1,7 +1,7 @@
 # Demo datasets
 
 Prepared files for trying ByteTable and for the presentation. In the GUI,
-open them with **Load demo dataset** (bottom of the sidebar, or on the empty
+open them with **Demo** in the title bar (or *Load demo dataset* on the empty
 Import page). CSV demos load with their schema already set, as listed below.
 
 | File | What it shows | Size |
@@ -58,7 +58,7 @@ The hex inspector still shows its raw bytes.
 
 Build and start the GUI: `make && ./build/bytetable-gui`
 
-1. **Import.** Choose *Load demo dataset* then *Students*. The preview shows 12 records and 7 columns. Check the row of `سلمى مصطفى` and the quoted city `New Cairo, Cairo`.
+1. **Import.** Choose **Demo** (title bar) then *Students*. The preview shows 12 records and 7 columns. Check the row of `سلمى مصطفى` and the quoted city `New Cairo, Cairo`.
 2. **Schema & validation.** The types above are already selected. Press **Validate** (F5): *12 records valid*.
 3. **Convert.** Press **Convert** (Ctrl+Enter). *Size on disk* shows CSV 672 B and BTBL 717 B, so the binary is larger here.
 4. **Binary reader.** Press *Open in Binary reader*. It shows the same 12 records, decoded only from the schema stored in the file.
