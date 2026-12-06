@@ -86,6 +86,11 @@ static gboolean no_convert_result(App *app)
            !gtk_style_context_has_class(enc, "done") && !gtk_style_context_has_class(file, "done");
 }
 
+static const char *byte_info(App *app)
+{
+    return gtk_label_get_text(GTK_LABEL(app->hex_byte_info));
+}
+
 static void snapshot(Tour *t, const char *name)
 {
     GtkWidget *w = t->app->window;
@@ -348,8 +353,28 @@ static gboolean tour_tick(gpointer data)
     case 25: {
         snapshot(t, "25-reader-reloaded.png");
         check(t, "reader shows the new file", app->bin_ok && app->bin.row_count == 1, NULL);
-        return tour_finish(t);
+        /* a 41-byte column name (a + 20 Arabic letters of 2 bytes): byte info cut it at 40 bytes */
+        GString *csv = g_string_new("a");
+        for (int i = 0; i < 20; i++)
+            g_string_append(csv, "\xd8\xa8"); /* U+0628 ARABIC LETTER BEH */
+        g_string_append(csv, ",b\n1,x\n2,y\n");
+        char *path = tour_file(t, "long-name.csv", csv->str);
+        g_string_free(csv, TRUE);
+        load_and_convert(t, path, "long-name.btbl");
+        g_free(path);
+        if (app->conv_out_path != NULL)
+            app_open_binary(app, app->conv_out_path);
+        app_show_page(app, PAGE_HEX);
+        hex_select_byte(app, BTBL_HEADER_SIZE + 2 + 5); /* inside the long name in the schema */
+        break;
     }
+    case 26:
+        snapshot(t, "26-hex-long-name.png");
+        check(t, "schema byte info is UTF-8", g_utf8_validate(byte_info(app), -1, NULL), NULL);
+        if (app->bin_ok)
+            hex_select_byte(app, hex_record_offset(app, 0) + 1); /* record 1, long-name column */
+        check(t, "record byte info is UTF-8", app->bin_ok && g_utf8_validate(byte_info(app), -1, NULL), NULL);
+        return tour_finish(t);
     }
     return G_SOURCE_CONTINUE;
 }

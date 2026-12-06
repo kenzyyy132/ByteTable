@@ -643,7 +643,21 @@ static void refresh_inspector(App *app)
     gtk_widget_show_all(app->hex_fields);
 }
 
-/* Explain one byte: its value and which field of the format it belongs to. */
+/* How many bytes of NAME to print: at most MAX, and never half of a UTF-8
+ * character (a byte 10xxxxxx continues the character before it). */
+static int name_cut(const char *name, size_t max)
+{
+    size_t n = strlen(name);
+    if (n <= max)
+        return (int)n;
+    n = max;
+    while (n > 0 && ((unsigned char)name[n] & 0xC0) == 0x80)
+        n--;
+    return (int)n;
+}
+
+/* Explain one byte: its value and which field of the format it belongs to.
+ * Column names are cut to 40 bytes with name_cut(). */
 static void describe_region(const App *app, size_t off, char *out, size_t n)
 {
     static const char *hdr_names[] = {"magic \"BTBL\"", "version (u16)", "column_count (u16)", "row_count (u32)"};
@@ -674,8 +688,8 @@ static void describe_region(const App *app, size_t off, char *out, size_t n)
                 return;
             }
             if (off < pos + 2 + name_len) {
-                snprintf(out, n, "Schema: column %zu name \"%.40s\", byte %zu of %zu", c + 1, s->columns[c].name,
-                         off - pos - 1, name_len);
+                snprintf(out, n, "Schema: column %zu name \"%.*s\", byte %zu of %zu", c + 1,
+                         name_cut(s->columns[c].name, 40), s->columns[c].name, off - pos - 1, name_len);
                 return;
             }
             pos += 2 + name_len;
@@ -692,20 +706,20 @@ static void describe_region(const App *app, size_t off, char *out, size_t n)
         const char *name = s->columns[c].name;
         if (s->columns[c].type == BT_TYPE_INT32) {
             if (off < pos + 4) {
-                snprintf(out, n, "Record %zu, %.40s (int32): byte %zu of 4%s", r + 1, name, off - pos + 1,
-                         off == pos ? ", least significant" : off == pos + 3 ? ", most significant" : "");
+                snprintf(out, n, "Record %zu, %.*s (int32): byte %zu of 4%s", r + 1, name_cut(name, 40), name,
+                         off - pos + 1, off == pos ? ", least significant" : off == pos + 3 ? ", most significant" : "");
                 return;
             }
             pos += 4;
         } else {
             if (off < pos + 2) {
-                snprintf(out, n, "Record %zu, %.40s (string): length prefix, byte %zu of 2", r + 1, name,
-                         off - pos + 1);
+                snprintf(out, n, "Record %zu, %.*s (string): length prefix, byte %zu of 2", r + 1,
+                         name_cut(name, 40), name, off - pos + 1);
                 return;
             }
             if (off < pos + 2 + v->str_len) {
-                snprintf(out, n, "Record %zu, %.40s (string): text byte %zu of %u", r + 1, name, off - pos - 1,
-                         (unsigned)v->str_len);
+                snprintf(out, n, "Record %zu, %.*s (string): text byte %zu of %u", r + 1, name_cut(name, 40),
+                         name, off - pos - 1, (unsigned)v->str_len);
                 return;
             }
             pos += 2 + (size_t)v->str_len;
@@ -729,7 +743,9 @@ static void refresh_byte_info(App *app)
         snprintf(ch, sizeof ch, "not printable");
     describe_region(app, off, region, sizeof region);
     snprintf(text, sizeof text, "Offset 0x%04zx (%zu)\nValue  0x%02x = %u, %s\n%s", off, off, b, (unsigned)b, ch, region);
-    gtk_label_set_text(GTK_LABEL(app->hex_byte_info), text);
+    char *safe = g_utf8_make_valid(text, -1); /* a column name from a non-UTF-8 CSV */
+    gtk_label_set_text(GTK_LABEL(app->hex_byte_info), safe);
+    g_free(safe);
 }
 
 /* Select one byte; if it is inside another record, inspect that record. */
