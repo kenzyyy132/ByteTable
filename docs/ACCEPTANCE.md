@@ -94,6 +94,7 @@ and covered by tests that fail on the previous code.
 | GUI: Reader and Hex kept the old bytes after Convert overwrote the file they showed | reopen it after a successful save | tour step 25 |
 | GUI: a long UTF-8 column name was cut in half in the hex byte info (Pango warnings) | `name_cut` at a character boundary + `g_utf8_make_valid` | tour step 26 |
 | GUI: F5 and Ctrl+Enter worked only on their own page | window shortcuts that show the page, then press the button | tour step 26 |
+| `gui_tour.sh` deleted any OUTDIR it was given (a mistyped `$HOME` too) | empties only an empty folder or one it made (marker file); refuses before building | IT-31 |
 
 ## Open decisions
 

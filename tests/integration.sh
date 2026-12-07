@@ -141,6 +141,12 @@ cp "$WORK/s.btbl" "$WORK/priv.btbl"; chmod 600 "$WORK/priv.btbl"
 "$BIN" convert "$FIX/students.csv" "$WORK/priv.btbl" --schema "$SCHEMA" > /dev/null 2>&1
 if [ "$(stat -c %a "$WORK/priv.btbl")" = "600" ]; then ok "IT-30 mode 600 kept"; else bad "IT-30 mode is $(stat -c %a "$WORK/priv.btbl")"; fi
 
+# IT-31 the GUI tour script refuses to empty a folder it did not make
+# (the refusal comes before the GUI build, so GTK is not needed here)
+mkdir "$WORK/mine"; echo keep > "$WORK/mine/keep.txt"
+expect_exit "IT-31 gui_tour.sh refuses a foreign folder" 2 bash tests/gui_tour.sh "$WORK/mine"
+if [ -f "$WORK/mine/keep.txt" ]; then ok "IT-31 foreign file kept"; else bad "IT-31 foreign file deleted"; fi
+
 echo
 echo "integration: $pass passed, $failed failed"
 [ "$failed" -eq 0 ]
