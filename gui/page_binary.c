@@ -82,7 +82,7 @@ static void refresh_reader(App *app)
     gtk_label_set_text(GTK_LABEL(app->rd_cols), buf);
 
     /* schema list, exactly as stored in the file */
-    char *titles[BT_MAX_COLUMNS];
+    char *titles[BT_MAX_COLUMNS]; /* btbl_decode refuses column_count > BT_MAX_COLUMNS */
     for (size_t c = 0; c < s->column_count; c++) {
         GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
         snprintf(buf, sizeof buf, "%zu", c + 1);

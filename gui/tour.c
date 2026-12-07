@@ -8,12 +8,12 @@
  * gtk_button_clicked(), so the real signal handlers and the real engine run.
  * After each step the window content is saved as a PNG file and the status bar text
  * is printed, so the result can be checked without clicking by hand.
- * Steps 15-28 also print [check] lines (corrupted file, same-file refusal,
+ * Steps 15-30 also print [check] lines (corrupted file, same-file refusal,
  * missing folder, keyboard shortcuts, problem click, non-UTF-8 input, column
  * checks without a usable schema or with a short row, stale conversion results,
  * reader reload after an overwrite, long UTF-8 names in the hex byte info,
  * F5 / Ctrl+Enter from any page, drops reaching the window, a record past the
- * 16 KiB of the hex view) that the test script counts.
+ * 16 KiB of the hex view, 256 / 257 columns) that the test script counts.
  * (File chooser dialogs and drag and drop are not driven; files come from argv.) */
 #include <stdio.h>
 #include <string.h>
@@ -56,6 +56,20 @@ static char *tour_file(Tour *t, const char *name, const char *text)
 {
     char *path = g_build_filename(t->dir, name, NULL);
     g_file_set_contents(path, text, -1, NULL);
+    return path;
+}
+
+/* Write a CSV with COLUMNS columns (header c1,c2,... and one row of numbers); g_free the path. */
+static char *wide_csv(Tour *t, int columns)
+{
+    GString *text = g_string_new(NULL);
+    for (int row = 0; row < 2; row++)
+        for (int c = 1; c <= columns; c++)
+            g_string_append_printf(text, row == 0 ? "c%d%s" : "%d%s", c, c < columns ? "," : "\n");
+    char *name = g_strdup_printf("%d-columns.csv", columns);
+    char *path = tour_file(t, name, text->str);
+    g_free(name);
+    g_string_free(text, TRUE);
     return path;
 }
 
@@ -437,6 +451,26 @@ static gboolean tour_tick(gpointer data)
         char detail[64];
         snprintf(detail, sizeof detail, "scroll %.0f of %.0f", gtk_adjustment_get_value(adj), bottom);
         check(t, "hex scrolled to the end", bottom > 0 && gtk_adjustment_get_value(adj) >= bottom - 1, detail);
+        /* the widest table: 256 columns fill the schema editor's arrays exactly */
+        char *path = wide_csv(t, 256);
+        app_load_csv(app, path);
+        g_free(path);
+        app_show_page(app, PAGE_SCHEMA);
+        gtk_button_clicked(GTK_BUTTON(app->btn_validate));
+        break;
+    }
+    case 29: {
+        snapshot(t, "29-256-columns.png");
+        check(t, "256 columns load", app->sch_count == 256 && app->val_state == VAL_OK, NULL);
+        char *path = wide_csv(t, 257);
+        app_load_csv(app, path);
+        g_free(path);
+        break;
+    }
+    case 30: {
+        snapshot(t, "30-257-columns.png");
+        const char *status = gtk_label_get_text(GTK_LABEL(app->status_label));
+        check(t, "257 columns refused", app->sch_count == 256 && strstr(status, "more than 256") != NULL, status);
         return tour_finish(t);
     }
     }

@@ -57,6 +57,7 @@ typedef struct {
               *imp_preview, *imp_note, *imp_continue;
     /* schema page */
     GtkWidget *sch_list, *sch_meta, *sch_ok_n, *sch_bad_n;
+    /* one entry per header column: app_load_csv refuses a header above BT_MAX_COLUMNS */
     GtkWidget *sch_combo[BT_MAX_COLUMNS], *sch_check[BT_MAX_COLUMNS], *sch_row[BT_MAX_COLUMNS];
     size_t sch_count;
     GtkWidget *val_verdict, *val_icon, *val_title, *val_text, *val_list, *val_count;

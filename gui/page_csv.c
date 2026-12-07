@@ -305,7 +305,7 @@ typedef enum { CHECK_UNKNOWN, CHECK_OK, CHECK_BAD } ColumnCheck;
  * Otherwise the column shows "—" (unknown). */
 static void refresh_column_checks(App *app)
 {
-    size_t counts[BT_MAX_COLUMNS] = {0}; /* sch_count <= BT_MAX_COLUMNS: csv_parse limits the fields */
+    size_t counts[BT_MAX_COLUMNS] = {0}; /* sch_count <= BT_MAX_COLUMNS (app_load_csv) */
     gboolean all_placed = TRUE;
     for (size_t i = 0; i < app->errors.count; i++) {
         long col = app->errors.items[i].column;
@@ -1237,6 +1237,14 @@ void app_load_csv(App *app, const char *path)
     if (csv.row_count == 0) {
         csv_free(&csv);
         app_status(app, MSG_ERROR, "Cannot load CSV: the file is empty (no header row).");
+        return;
+    }
+    /* The schema editor keeps one widget per column in arrays of BT_MAX_COLUMNS.
+     * csv_parse already refuses a longer row; this guard keeps the arrays safe
+     * even if that parser limit changes. */
+    if (csv.rows[0].count > BT_MAX_COLUMNS) {
+        csv_free(&csv);
+        app_status(app, MSG_ERROR, "Cannot load CSV: more than %d columns.", BT_MAX_COLUMNS);
         return;
     }
 
