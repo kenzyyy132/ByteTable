@@ -513,15 +513,18 @@ static void hex_highlight(App *app, gboolean scroll)
         size_t to = from + btbl_row_size(&app->bin, r);
         for (size_t off = from; off < to && off < shown; off++)
             tag_byte(buf, "insp", off);
-        if (from < shown) {
-            GtkTextIter at;
+        /* scroll target: the record's first line, or the end of the dump when the
+         * record starts after the bytes shown (the inspector says so) */
+        GtkTextIter at;
+        if (from < shown)
             gtk_text_buffer_get_iter_at_line(buf, &at, (int)(from / 16));
-            GtkTextMark *mark = gtk_text_buffer_get_mark(buf, "insp");
-            if (mark == NULL)
-                gtk_text_buffer_create_mark(buf, "insp", &at, TRUE);
-            else
-                gtk_text_buffer_move_mark(buf, mark, &at);
-        }
+        else
+            gtk_text_buffer_get_end_iter(buf, &at);
+        GtkTextMark *mark = gtk_text_buffer_get_mark(buf, "insp");
+        if (mark == NULL)
+            gtk_text_buffer_create_mark(buf, "insp", &at, TRUE);
+        else
+            gtk_text_buffer_move_mark(buf, mark, &at);
     }
     if (app->hex_sel < shown)
         tag_byte(buf, "sel", app->hex_sel);
@@ -612,7 +615,7 @@ static void refresh_inspector(App *app)
 {
     ui_clear_container(app->hex_fields);
     gboolean has_rows = app->bin_ok && app->bin.row_count > 0;
-    char text[160];
+    char text[224];
 
     g_signal_handlers_block_matched(app->hex_spin, G_SIGNAL_MATCH_DATA, 0, 0, NULL, NULL, app);
     gtk_spin_button_set_range(GTK_SPIN_BUTTON(app->hex_spin), 1, has_rows ? (double)app->bin.row_count : 1);
@@ -630,8 +633,11 @@ static void refresh_inspector(App *app)
     }
     size_t r = inspected_row(app);
     size_t off = hex_record_offset(app, r);
-    snprintf(text, sizeof text, "Record %zu starts at byte %zu (0x%04zx) and is %zu bytes long.", r + 1, off, off,
-             btbl_row_size(&app->bin, r));
+    int len = snprintf(text, sizeof text, "Record %zu starts at byte %zu (0x%04zx) and is %zu bytes long.", r + 1,
+                       off, off, btbl_row_size(&app->bin, r));
+    if (off >= shown_bytes(app) && len > 0 && (size_t)len < sizeof text)
+        snprintf(text + len, sizeof text - (size_t)len,
+                 " The dump shows only the first %zu bytes, so this record is not shown there.", shown_bytes(app));
     gtk_label_set_text(GTK_LABEL(app->hex_rec_title), text);
 
     const BtSchema *s = &app->bin.schema;

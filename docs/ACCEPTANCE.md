@@ -20,7 +20,7 @@ Status: **Pass** = implemented and covered by an automated test that passes.
 | OFF-4 | Organized source, README, sample data | `README.md`, `demo/`, `tests/fixtures/` | — | fresh clone builds and passes tests | Pass | Supported platform: Ubuntu 24.04 / WSL2 with GTK 3 |
 | OFF-5 | Meaningful validation and errors | `src/bt_error.c`, `cli/main.c` | `bt_error_set`, `bt_error_list_add`, `exit_code_for`, `parse_args` | IT-07..16, IT-19..30 | Pass | First 50 validation errors are listed, all are counted |
 | OFF-6 | Tests and fixtures | `tests/` | `CHECK` macro, `integration.sh`, `gui_tour.sh` | unit checks, integration tests, GUI walkthrough (counts in TEST_RESULTS.md) | Pass | — |
-| OFF-7 | Functional GUI on the real engine | `gui/*.c` | same `src/` calls as the CLI | tour: 27 steps, 25 checks, 0 GTK warnings | Pass (automated) + Manual | Hand checks (file dialogs, drag and drop, mouse) pending |
+| OFF-7 | Functional GUI on the real engine | `gui/*.c` | same `src/` calls as the CLI | tour: 28 steps, 27 checks, 0 GTK warnings | Pass (automated) + Manual | Hand checks (file dialogs, drag and drop, mouse) pending |
 | OFF-8 | Honest limitations, clean environment | `README.md` "Rules and limits", `docs/BENCHMARKS.md` | — | clean clone: 0 warnings, all tests pass | Pass | — |
 | OFF-9 | GitHub repo with incremental history | private repo `kenzyyy132/ByteTable` | — | `git log` (history kept, never rewritten) | Pass | Teammates' own commits still to come (TEAM_TASKS.md) |
 | OFF-10 | One-page summary + team form | — | — | format not given yet | Pending | D14 |
@@ -42,7 +42,7 @@ Status: **Pass** = implemented and covered by an automated test that passes.
 | CORE-8 | Format v1; the reader rejects bad files without crashing | `src/btbl_reader.c` | `btbl_decode` (bounds-checked `ByteReader`, row_count check before allocating, NUL check) | test_btbl.c (T-BIN-02..06, truncation at every length); IT-12..16, IT-24; tour 10, 11, 15 | Pass | Rules listed in BINARY_FORMAT.md |
 | CORE-9 | Safe output: temp file, fsync, rename; old output kept on failure | `src/io_util.c`, `cli/main.c`, `gui/page_csv.c` | `bt_write_file_atomic` (`O_EXCL`, mode kept), `bt_same_file` | test_io.c; IT-11, IT-19, IT-22, IT-25, IT-30; tour checks 16–17 | Pass | A replaced file is a new inode (hard links keep old content) |
 | CORE-10 | CLI: convert, validate, read, info (+ suggest, hex) | `cli/main.c` | `cmd_convert`, `cmd_validate`, `cmd_read`, `cmd_info`, `cmd_suggest`, `cmd_hex`, `parse_args`, `finish` | IT-01..IT-30 | Pass | Options come after the file names |
-| CORE-11 | GUI: open + preview, schema editor, validate, convert, reader, sizes, errors | `gui/page_csv.c`, `gui/page_binary.c`, `gui/main.c`, `gui/demo.c` | `app_load_csv`, `rebuild_schema`, `schema_from_ui`, `on_suggest`, `app_validate`, `on_convert`, `on_chart_draw`, `app_open_binary`, `refresh_reader`, `on_drop`, `demo_load` | tour steps 01–27, 25 checks | Pass (automated) + Manual | Drag and drop and file dialogs are hand checks |
+| CORE-11 | GUI: open + preview, schema editor, validate, convert, reader, sizes, errors | `gui/page_csv.c`, `gui/page_binary.c`, `gui/main.c`, `gui/demo.c` | `app_load_csv`, `rebuild_schema`, `schema_from_ui`, `on_suggest`, `app_validate`, `on_convert`, `on_chart_draw`, `app_open_binary`, `refresh_reader`, `on_drop`, `demo_load` | tour steps 01–28, 27 checks | Pass (automated) + Manual | Drag and drop and file dialogs are hand checks |
 | CORE-12 | `make test`, `make sanitize`, warning-free build | `Makefile` | — | 0 warnings (`-Wall -Wextra -Wpedantic`); ASan + UBSan 0 reports; Valgrind 0 errors; `gcc -fanalyzer` 0 warnings | Pass | Clang is not installed, only GCC was used |
 
 ## Optional features
@@ -96,6 +96,7 @@ and covered by tests that fail on the previous code.
 | GUI: F5 and Ctrl+Enter worked only on their own page | window shortcuts that show the page, then press the button | tour step 26 |
 | `gui_tour.sh` deleted any OUTDIR it was given (a mistyped `$HOME` too) | empties only an empty folder or one it made (marker file); refuses before building | IT-31 |
 | GUI: a file dropped on the destination box, the record number box or the hex dump never reached the window (each is a text drop target of its own) | `gtk_drag_dest_unset` on those three widgets | tour step 27 (+ manual rows 5–6) |
+| GUI: for a record past the 16 KiB the hex dump shows, the dump scrolled back to the previous record and nothing said why it was not highlighted | scroll to the end of the dump; the inspector says the record is not shown | tour step 28 |
 
 ## Open decisions
 

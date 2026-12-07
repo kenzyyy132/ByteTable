@@ -8,12 +8,12 @@
  * gtk_button_clicked(), so the real signal handlers and the real engine run.
  * After each step the window content is saved as a PNG file and the status bar text
  * is printed, so the result can be checked without clicking by hand.
- * Steps 15-27 also print [check] lines (corrupted file, same-file refusal,
+ * Steps 15-28 also print [check] lines (corrupted file, same-file refusal,
  * missing folder, keyboard shortcuts, problem click, non-UTF-8 input, column
  * checks without a usable schema or with a short row, stale conversion results,
  * reader reload after an overwrite, long UTF-8 names in the hex byte info,
- * F5 / Ctrl+Enter from any page, drops reaching the window) that the test
- * script counts.
+ * F5 / Ctrl+Enter from any page, drops reaching the window, a record past the
+ * 16 KiB of the hex view) that the test script counts.
  * (File chooser dialogs and drag and drop are not driven; files come from argv.) */
 #include <stdio.h>
 #include <string.h>
@@ -394,13 +394,39 @@ static gboolean tour_tick(gpointer data)
               g_strcmp0(visible_page(app), "convert") == 0, visible_page(app));
         g_free(out);
         break;
-    case 27:
+    case 27: {
         snapshot(t, "27-shortcuts-anywhere.png");
         /* a text widget is a drop target of its own and would keep a dropped file from the window */
         check(t, "drops reach the window", gtk_drag_dest_get_target_list(app->conv_entry) == NULL &&
               gtk_drag_dest_get_target_list(app->hex_spin) == NULL &&
               gtk_drag_dest_get_target_list(app->hex_view) == NULL, NULL);
+        /* 2000 records (about 27 KB): the last one is past the 16 KiB the hex view shows */
+        GString *csv = g_string_new("n,s\n");
+        for (int i = 1; i <= 2000; i++)
+            g_string_append_printf(csv, "%d,row-%d\n", i, i);
+        char *path = tour_file(t, "past-16k.csv", csv->str);
+        g_string_free(csv, TRUE);
+        load_and_convert(t, path, "past-16k.btbl");
+        g_free(path);
+        if (app->conv_out_path != NULL)
+            app_open_binary(app, app->conv_out_path);
+        app_show_page(app, PAGE_HEX);
+        if (app->bin_ok)
+            gtk_spin_button_set_value(GTK_SPIN_BUTTON(app->hex_spin), (double)app->bin.row_count);
+        break;
+    }
+    case 28: {
+        snapshot(t, "28-hex-past-16k.png");
+        const char *title = gtk_label_get_text(GTK_LABEL(app->hex_rec_title));
+        check(t, "record past 16 KiB explained", app->bin_ok && app->bin.row_count == 2000 &&
+              strstr(title, "not shown") != NULL, title);
+        GtkAdjustment *adj = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(app->hex_view));
+        double bottom = gtk_adjustment_get_upper(adj) - gtk_adjustment_get_page_size(adj);
+        char detail[64];
+        snprintf(detail, sizeof detail, "scroll %.0f of %.0f", gtk_adjustment_get_value(adj), bottom);
+        check(t, "hex scrolled to the end", bottom > 0 && gtk_adjustment_get_value(adj) >= bottom - 1, detail);
         return tour_finish(t);
+    }
     }
     return G_SOURCE_CONTINUE;
 }

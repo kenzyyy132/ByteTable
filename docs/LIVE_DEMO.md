@@ -155,7 +155,7 @@ looks stale, run `make clean && make`.
 make test        # unit checks + integration tests, "0 failed"
 make sanitize    # the same tests under AddressSanitizer + UndefinedBehaviorSanitizer
 valgrind --leak-check=full --error-exitcode=1 ./build/bytetable convert demo/students.csv /tmp/v.btbl --schema "$S"
-bash tests/gui_tour.sh /tmp/tour 1280x800   # 27 GUI steps, 25 checks, presses the real buttons
+bash tests/gui_tour.sh /tmp/tour 1280x800   # 28 GUI steps, 27 checks, presses the real buttons
 ```
 - **Say:** current counts are in [TEST_RESULTS.md](TEST_RESULTS.md); requirement-by-requirement
   evidence is in [ACCEPTANCE.md](ACCEPTANCE.md). Valgrind should report
