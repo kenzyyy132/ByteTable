@@ -387,6 +387,12 @@ int main(int argc, char *argv[])
     gtk_stack_add_named(GTK_STACK(app->stack), page_convert_new(app), PAGE_NAMES[PAGE_CONVERT]);
     gtk_stack_add_named(GTK_STACK(app->stack), page_reader_new(app), PAGE_NAMES[PAGE_READER]);
     gtk_stack_add_named(GTK_STACK(app->stack), page_hex_new(app), PAGE_NAMES[PAGE_HEX]);
+    /* An entry, a spin button and a text view are drop targets of their own (for text), and
+     * GTK gives a drop to the innermost target under the pointer: without this, a file
+     * dropped on one of them would never reach on_drop. */
+    gtk_drag_dest_unset(app->conv_entry);
+    gtk_drag_dest_unset(app->hex_spin);
+    gtk_drag_dest_unset(app->hex_view);
 
     gtk_widget_show_all(app->window);
     gtk_window_set_focus(GTK_WINDOW(app->window), NULL); /* no focus ring until the user presses Tab */

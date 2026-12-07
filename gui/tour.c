@@ -12,7 +12,8 @@
  * missing folder, keyboard shortcuts, problem click, non-UTF-8 input, column
  * checks without a usable schema or with a short row, stale conversion results,
  * reader reload after an overwrite, long UTF-8 names in the hex byte info,
- * F5 / Ctrl+Enter from any page) that the test script counts.
+ * F5 / Ctrl+Enter from any page, drops reaching the window) that the test
+ * script counts.
  * (File chooser dialogs and drag and drop are not driven; files come from argv.) */
 #include <stdio.h>
 #include <string.h>
@@ -395,6 +396,10 @@ static gboolean tour_tick(gpointer data)
         break;
     case 27:
         snapshot(t, "27-shortcuts-anywhere.png");
+        /* a text widget is a drop target of its own and would keep a dropped file from the window */
+        check(t, "drops reach the window", gtk_drag_dest_get_target_list(app->conv_entry) == NULL &&
+              gtk_drag_dest_get_target_list(app->hex_spin) == NULL &&
+              gtk_drag_dest_get_target_list(app->hex_view) == NULL, NULL);
         return tour_finish(t);
     }
     return G_SOURCE_CONTINUE;

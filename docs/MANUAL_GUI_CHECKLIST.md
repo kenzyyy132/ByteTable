@@ -19,8 +19,8 @@ and add your own PASS / FAIL.
 | 2 | Open dialog | Press **Cancel** in the dialog | Nothing changes, no error | |
 | 3 | Shortcut | `Ctrl+O`, then `Ctrl+Shift+O` | CSV dialog opens, then the .btbl dialog opens | |
 | 4 | Shortcut | `Ctrl+1` … `Ctrl+5` | Import, Schema, Convert, Binary reader, Hex inspector pages in order | AUTO: Ctrl+1…5 switch to the right page (tour step 17) |
-| 5 | Drag and drop | Drag `demo/sales_large.csv` from the file manager onto the window | Loads: 10,000 records × 8 columns | |
-| 6 | Drag and drop | Drag `demo/students.btbl` onto the window | Opens in the Binary reader: 12 records | |
+| 5 | Drag and drop | Drag `demo/sales_large.csv` from the file manager onto the window, then again onto the destination box of the Convert page | Loads: 10,000 records × 8 columns, both times (the box does not get the file name as text) | AUTO: the box is not a drop target of its own (tour step 27) |
+| 6 | Drag and drop | Drag `demo/students.btbl` onto the window, then again onto the hex dump of the Hex inspector | Opens in the Binary reader: 12 records, both times | AUTO: the dump and the record box are not drop targets of their own (tour step 27) |
 | 7 | Demo menu | Title bar **Demo** → each of the 5 items | Each opens on the page named in `demo/README.md` | |
 | 8 | Workflow | Students demo → Schema page → **Validate** (or `F5`) | "All 12 records are valid" | AUTO: F5 validates (tour step 17 on the Schema page, step 26 from Import, fixture CSV) |
 | 9 | Save dialog | Convert page → **Choose…** → pick a folder and a name → Save | Path appears in the Destination field | |
