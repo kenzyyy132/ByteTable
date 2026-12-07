@@ -28,6 +28,8 @@ typedef struct {
     gsize csv_before_len;
     int step;
     int failed;         /* number of failed [check] lines */
+    int waits;          /* extra ticks spent waiting in the current step */
+    double last_upper;  /* hex scroll height at the previous tick */
 } Tour;
 
 /* One verifiable fact about the real GUI state, printed as a [check] line. */
@@ -416,12 +418,22 @@ static gboolean tour_tick(gpointer data)
         break;
     }
     case 28: {
+        /* GTK measures the 1024 lines of the dump in the background (over a second
+         * in a large window) and scrolls when it is done: wait until the scroll
+         * height stops changing, at most 5 more ticks */
+        GtkAdjustment *adj = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(app->hex_view));
+        double upper = gtk_adjustment_get_upper(adj);
+        if (upper != t->last_upper && t->waits < 5) {
+            t->last_upper = upper;
+            t->waits++;
+            t->step--; /* run this step again at the next tick */
+            break;
+        }
         snapshot(t, "28-hex-past-16k.png");
         const char *title = gtk_label_get_text(GTK_LABEL(app->hex_rec_title));
         check(t, "record past 16 KiB explained", app->bin_ok && app->bin.row_count == 2000 &&
               strstr(title, "not shown") != NULL, title);
-        GtkAdjustment *adj = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(app->hex_view));
-        double bottom = gtk_adjustment_get_upper(adj) - gtk_adjustment_get_page_size(adj);
+        double bottom = upper - gtk_adjustment_get_page_size(adj);
         char detail[64];
         snprintf(detail, sizeof detail, "scroll %.0f of %.0f", gtk_adjustment_get_value(adj), bottom);
         check(t, "hex scrolled to the end", bottom > 0 && gtk_adjustment_get_value(adj) >= bottom - 1, detail);
