@@ -97,6 +97,7 @@ and covered by tests that fail on the previous code.
 | `gui_tour.sh` deleted any OUTDIR it was given (a mistyped `$HOME` too) | empties only an empty folder or one it made (marker file); refuses before building | IT-31 |
 | GUI: a file dropped on the destination box, the record number box or the hex dump never reached the window (each is a text drop target of its own) | `gtk_drag_dest_unset` on those three widgets | tour step 27 (+ manual rows 5–6) |
 | GUI: for a record past the 16 KiB the hex dump shows, the dump scrolled back to the previous record and nothing said why it was not highlighted | scroll to the end of the dump; the inspector says the record is not shown | tour step 28 |
+| GUI: the Hex page's "Open file…" (any file) dialog started with the `*.btbl` filter selected | no filter on that dialog | probe of GTK's filter choice (audit); manual row 23 |
 
 ## Open decisions
 

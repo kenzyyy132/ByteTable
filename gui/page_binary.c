@@ -180,13 +180,13 @@ static void on_open_binary(GtkWidget *b, gpointer data)
     app_open_binary_dialog(data);
 }
 
-/* "Open any file" on the hex page stays on the hex page. */
+/* "Open any file" on the hex page stays on the hex page. No filter: GTK would
+ * select the first filter added, so the dialog would list only .btbl files. */
 static void on_open_any(GtkWidget *b, gpointer data)
 {
     (void)b;
     App *app = data;
-    char *path = ui_choose_file(app, "Open a file to inspect", GTK_FILE_CHOOSER_ACTION_OPEN,
-                                "ByteTable files (*.btbl)", "*.btbl", NULL);
+    char *path = ui_choose_file(app, "Open a file to inspect", GTK_FILE_CHOOSER_ACTION_OPEN, NULL, NULL, NULL);
     if (path != NULL) {
         app_open_binary(app, path);
         g_free(path);

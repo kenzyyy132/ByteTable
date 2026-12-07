@@ -27,7 +27,7 @@ and add your own PASS / FAIL.
 | 10 | Workflow | **Convert** (or `Ctrl+Enter`) | Saved message; CSV 672 B, BTBL 717 B, "BTBL is larger" | AUTO: Ctrl+Enter converts (step 17; from Import: step 26); 672 → 717 B in CLI round trip |
 | 11 | Workflow | **Open in Binary reader** | Same 12 records, decoded from the file | |
 | 12 | Hex | Hex inspector → click several bytes in header, schema and a record | Inspector names the right region and field for each byte | |
-| 13 | Hex | Change the record number | Dump scrolls to that record and highlights it | |
+| 13 | Hex | Change the record number | Dump scrolls to that record and highlights it | AUTO: a record past the first 16 KiB: the dump scrolls to its end and the inspector says why (step 28) |
 | 14 | Errors | **Students with errors** → Validate | 7 problems (lines 3–9); clicking one selects its column | AUTO: 7 problems; clicking one focuses its column (step 18) |
 | 15 | Errors | Then press Convert | Refused: "Not converted: validation found 7 problem(s)… No file was written." | |
 | 16 | Errors | Load students.csv, set the Destination to the same `students.csv` path, Convert | Refused: "The output file must not be the input CSV." | AUTO: refused with this message, CSV byte-identical after (step 16) |
@@ -37,6 +37,7 @@ and add your own PASS / FAIL.
 | 20 | Resize | On the Hex inspector, drag the window to its smallest width, then wider again | Nothing is cut off or overlapping; the inspector panel moves below the dump when the page is narrower than 960 px | |
 | 21 | Resize | Maximize, then restore | Layout fills the space and returns cleanly | |
 | 22 | Keyboard | Use `Tab` through the Schema page | Visible focus ring on every control | |
+| 23 | Open dialog | Hex inspector → **Open file…** → go to `demo/` | Every file is listed (no `*.btbl` filter), so `students.csv` can be picked: its bytes are shown, marked "not valid BTBL" | |
 
 Notes / problems found:
 
