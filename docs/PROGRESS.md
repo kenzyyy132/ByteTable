@@ -254,3 +254,23 @@ Note: intermediate commits are module snapshots; only the final state is expecte
   updated.
 - **Next:** the "plausible" list of the GUI review (confirm before fixing), then GUI memory check
   under LeakSanitizer.
+
+## 2026-12-07 — QA session, part 4: the "plausible" list of the GUI review
+- Each item was checked on the old code first (log: audit folder, outside the repo):
+  - `tests/gui_tour.sh` deleted any OUTDIR given to it: a folder holding `important.txt` lost it.
+    `cf61e5d`: only an empty folder or one with the script's marker file is emptied; anything else
+    is refused (exit 2) before the build. New IT-31 (integration now 43 tests).
+  - Drops on the Convert destination box, the record number box and the hex dump never reached the
+    window (each is a text drop target of its own). `59c0a93`: `gtk_drag_dest_unset` on the three.
+    Step 27 (manual rows 5–6 still need a real mouse drop).
+  - A record past the 16 KiB of the hex dump: the dump jumped back to the previous record, with no
+    explanation (`scroll 0 of 20001`). `6f9d978`: scroll to the end, the inspector says the record
+    is not shown. Step 28. `849f3fc`: the step waits until GTK has laid out the dump (the check
+    had run too early at 1536×1024 and 1920×1080; the GUI code was fine).
+  - The hex page's "Open file…" (any file) dialog started with the `*.btbl` filter (a small GTK
+    probe printed the selected filter). `f0920c2`: no filter there. Manual row 23 (new).
+  - `BT_MAX_COLUMNS` arrays in the GUI: not a bug (`csv_parse` refuses a 257th field). `0090260`:
+    explicit check in `app_load_csv`, comments at the arrays; steps 29–30 (256 load, 257 refused).
+- Walkthrough now 30 steps, 29 checks. Seen for Phase 5: the inspector's string text uses
+  `%.80s` (can end in "�" for a cut UTF-8 letter), "All 1 records are valid".
+- **Next:** GUI memory check under LeakSanitizer (Phase 4).

@@ -210,3 +210,21 @@ Same verification script; the clean clone checks out `redesign-premium`:
   C4: 26 / 22; all with 0 failed and 0 GTK warnings).
 - After all five: `make clean && make` 0 warnings; `make test` 223/223, 41/41; walkthrough
   **27 steps, 24/24 checks, 0 GTK warnings** at 1024×768, 1280×800, 1536×1024 and 1920×1080.
+
+## 2026-12-07 — GUI review, "plausible" list
+- Old `gui_tour.sh` with a folder holding `important.txt` as OUTDIR: the file was deleted. New
+  script: a folder with a foreign file, a plain file and a symlink are refused (exit 2, file kept);
+  an empty, a new and an earlier tour folder run normally. IT-31 checks the refusal.
+- GTK probe (filters added as in `ui_choose_file`): "selected filter: ByteTable files (*.btbl)".
+- New checks on the old code (1280×800): 30 steps, 29 checks, **3 failed** (drops reach the window,
+  record past 16 KiB explained, hex scrolled to the end: "scroll 0 of 8021"); the 256 / 257 column
+  checks passed (not a bug).
+- The first version of "hex scrolled to the end" failed at 1536×1024 and 1920×1080 ("scroll 0 of
+  17") but passed at the smaller sizes: printing the scroll on later ticks showed GTK still laying
+  out the 1024 dump lines after 900 ms, then ending at 19777 of 19777. The step now waits until the
+  scroll height stops changing (≤ 5 ticks). With the wait: committed GUI code passes at all 4 sizes
+  (3 runs); the code before the 16 KiB fix still fails after the layout settles ("scroll 0 of
+  20001").
+- Final: `make clean && make` 0 warnings; `make test` **223/223, 43/43**; `make sanitize` 223/223,
+  43/43, 0 reports; walkthrough **30 steps, 29/29 checks, 0 GTK warnings** at 1024×768, 1280×800,
+  1536×1024 and 1920×1080.
