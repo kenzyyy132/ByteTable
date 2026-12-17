@@ -155,11 +155,12 @@ static void on_nav_clicked(GtkWidget *button, gpointer data)
 static GtkWidget *nav_item(App *app, int page, const char *icon, const char *text, const char *tip)
 {
     GtkWidget *b = gtk_button_new();
-    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 7);
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
     gtk_box_pack_start(GTK_BOX(box), ui_icon(icon, 15), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(box), ui_label(text, NULL, 0), FALSE, FALSE, 0);
     app->nav_state[page] = ui_icon("bt-check-symbolic", 11);
     ui_add_class(app->nav_state[page], "nav-state");
+    gtk_widget_set_size_request(app->nav_state[page], 11, -1);
     gtk_box_pack_start(GTK_BOX(box), app->nav_state[page], FALSE, FALSE, 0);
     gtk_container_add(GTK_CONTAINER(b), box);
     gtk_button_set_relief(GTK_BUTTON(b), GTK_RELIEF_NONE);
@@ -192,7 +193,7 @@ static void build_topbar(App *app)
         g_object_unref(logo);
     gtk_box_pack_start(GTK_BOX(brand), logo_img, FALSE, FALSE, 0);
     GtkWidget *word = gtk_label_new(NULL);
-    gtk_label_set_markup(GTK_LABEL(word), "byte<b>table</b>");
+    gtk_label_set_markup(GTK_LABEL(word), "<b>Byte</b>Table");
     ui_add_class(word, "wordmark");
     gtk_box_pack_start(GTK_BOX(brand), word, FALSE, FALSE, 0);
     char tip[96];
@@ -376,8 +377,8 @@ int main(int argc, char *argv[])
     ui_add_class(content, "workspace");
     gtk_container_add(GTK_CONTAINER(app->window), content);
     app->stack = gtk_stack_new();
-    gtk_stack_set_transition_type(GTK_STACK(app->stack), GTK_STACK_TRANSITION_TYPE_CROSSFADE);
-    gtk_stack_set_transition_duration(GTK_STACK(app->stack), 160);
+    gtk_stack_set_transition_type(GTK_STACK(app->stack), GTK_STACK_TRANSITION_TYPE_SLIDE_LEFT_RIGHT);
+    gtk_stack_set_transition_duration(GTK_STACK(app->stack), 175);
     gtk_box_pack_start(GTK_BOX(content), app->stack, TRUE, TRUE, 0);
     /* the status bar must exist before pages may report status */
     gtk_box_pack_end(GTK_BOX(content), build_status_bar(app), FALSE, FALSE, 0);

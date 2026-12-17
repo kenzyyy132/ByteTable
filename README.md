@@ -39,11 +39,18 @@ Without `--schema`, `convert` and `validate` use the suggested schema.
 Exit codes: `0` ok, `1` data error (CSV / validation / corrupted file), `2` usage, `3` I/O error.
 
 ## GUI
-Dark desktop app (GTK 3) on the same engine as the CLI. The title bar holds the wordmark, the five
-pages in one pill (**Import**, **Schema**, **Convert**, **Reader**, **Hex**) and the demo/open
-buttons. Each page is a grid of tiles: obsidian and graphite surfaces, an electric-lime accent, and
-fixed colours for the three parts of a .btbl file (header lavender, schema peach, records mint).
-Every number on screen comes from the engine or from the real files on disk.
+The GTK 3 app and CLI use the same C17 engine. Use the top navigation or `Ctrl+1` through
+`Ctrl+5` to switch between the five pages.
+
+- **Import** previews the CSV and shows the current type choices for its columns.
+- **Schema** distinguishes checked, invalid and unchecked columns. Select a problem to focus its column.
+- **Convert** compares the two files and the three BTBL regions on one byte scale. The stacked
+  cards show file order. Each card gives the exact byte count after a successful read-back.
+- **Reader** decodes the stored schema. If decoding fails, it offers a raw preview and a link to Hex.
+- **Hex** links the hex and ASCII views to the selected byte, its eight bits and the decoded record.
+
+Across the binary views, apricot marks the header, mint the schema and violet the records.
+See the [GTK walkthrough](docs/GUI_WALKTHROUGH.md) for a short explanation of the code.
 
 | Import | Schema & validation | Convert |
 |---|---|---|
@@ -63,10 +70,8 @@ Larger demo dataset (10,000 rows): here the binary file is smaller than the CSV.
 
 - Open files with the buttons, `Ctrl+O` (CSV) / `Ctrl+Shift+O` (.btbl), drag and drop, or
   `./build/bytetable-gui file.csv`. `Ctrl+1..5` switch pages, `F5` validates, `Ctrl+Enter` converts.
-- Hex inspector: click any byte to see which header / schema / record field it encodes.
-- Look and feel: `gui/resources/theme.css` holds every color as a named token (`@bt_accent`,
-  `@region_header`, ...); change a token and all screens follow. Icons and logo are SVGs in
-  `gui/resources/`, compiled into the program (`glib-compile-resources`, see Makefile).
+- The palette and spacing live in `gui/resources/theme.css`. The Makefile embeds the CSS, logo,
+  icons and gradient artwork with `glib-compile-resources`.
 
 Automated GUI smoke test (presses the real buttons, saves a PNG per step, then exits):
 ```bash
@@ -96,7 +101,7 @@ the whole workflow are in [demo/README.md](demo/README.md).
 ```
 src/     engine: bt_error, io_util (POSIX I/O), schema, csv, table, validate, btbl_writer, btbl_reader
 cli/     command-line tool
-gui/     GTK 3 app: main.c (shell + theme), page_csv.c, page_binary.c, demo.c, tour.c
+gui/     GTK 3 app: main.c, ui.c, visuals.c, page_csv.c, page_binary.c, demo.c, tour.c
 tests/   CHECK()-based unit tests, integration.sh, gui_tour.sh, fixtures/ (byte-exact CSV files)
 demo/    demo datasets for the presentation (see demo/README.md)
 docs/    design, progress, tests, decisions

@@ -4,6 +4,7 @@
   <gresource prefix="/org/bytetable">
     <file>theme.css</file>
     <file>bytetable.svg</file>
+    <file>folds.svg</file>
     <file>icons/scalable/actions/bt-arrow-right-symbolic.svg</file>
     <file>icons/scalable/actions/bt-check-symbolic.svg</file>
     <file>icons/scalable/actions/bt-convert-symbolic.svg</file>

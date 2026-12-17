@@ -82,7 +82,7 @@ GtkWidget *ui_page(const char *title, const char *subtitle, GtkWidget *actions, 
     }
     gtk_box_pack_start(GTK_BOX(page), head, FALSE, FALSE, 0);
 
-    *body = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
+    *body = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
     ui_add_class(*body, "page-body");
     gtk_box_pack_start(GTK_BOX(page), *body, TRUE, TRUE, 0);
     return page;
@@ -129,8 +129,8 @@ GtkWidget *ui_tile(const char *cls, int spacing)
 GtkWidget *ui_bento(void)
 {
     GtkWidget *g = gtk_grid_new();
-    gtk_grid_set_row_spacing(GTK_GRID(g), 16);
-    gtk_grid_set_column_spacing(GTK_GRID(g), 16);
+    gtk_grid_set_row_spacing(GTK_GRID(g), 14);
+    gtk_grid_set_column_spacing(GTK_GRID(g), 14);
     gtk_grid_set_column_homogeneous(GTK_GRID(g), TRUE);
     return g;
 }
@@ -160,6 +160,7 @@ GtkWidget *ui_notice_new(void)
     GtkWidget *icon = ui_icon("bt-info-symbolic", 16);
     GtkWidget *label = ui_label("", NULL, 0);
     gtk_label_set_line_wrap(GTK_LABEL(label), TRUE);
+    gtk_label_set_line_wrap_mode(GTK_LABEL(label), PANGO_WRAP_WORD_CHAR);
     gtk_label_set_max_width_chars(GTK_LABEL(label), 90);
     gtk_label_set_selectable(GTK_LABEL(label), TRUE);
     gtk_widget_set_valign(icon, GTK_ALIGN_START);
@@ -194,6 +195,7 @@ GtkWidget *ui_empty_state(const char *icon, const char *title, const char *text,
     gtk_widget_set_valign(box, GTK_ALIGN_CENTER);
     GtkWidget *img = ui_icon(icon, 40);
     ui_add_class(img, "empty-icon");
+    gtk_widget_set_halign(img, GTK_ALIGN_CENTER);
     gtk_widget_set_margin_bottom(img, 6);
     gtk_box_pack_start(GTK_BOX(box), img, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(box), ui_label(title, "empty-title", 0.5), FALSE, FALSE, 0);
@@ -346,12 +348,47 @@ void ui_layout_legend_set(GtkWidget *box, const BtFileLayout *l)
     gtk_widget_show_all(box);
 }
 
+/* A legend row with a live value, and a reusable typed column row. */
+GtkWidget *ui_key(const char *title, const char *swatch, GtkWidget **value)
+{
+    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *dot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    ui_add_class(dot, "swatch");
+    ui_add_class(dot, swatch);
+    gtk_widget_set_valign(dot, GTK_ALIGN_CENTER);
+    gtk_box_pack_start(GTK_BOX(row), dot, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(row), ui_label(title, "text2", 0), TRUE, TRUE, 0);
+    *value = ui_label("—", "key-value", 1);
+    gtk_box_pack_end(GTK_BOX(row), *value, FALSE, FALSE, 0);
+    return row;
+}
+
+GtkWidget *ui_column(const char *name, size_t index, gboolean integer)
+{
+    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    ui_add_class(row, "column-info");
+    char number[16];
+    g_snprintf(number, sizeof number, "%02zu", index + 1);
+    gtk_box_pack_start(GTK_BOX(row), ui_label(number, "col-pos", 0), FALSE, FALSE, 0);
+    char *safe = g_utf8_make_valid(name, -1);
+    GtkWidget *title = ui_label(safe, "col-name", 0);
+    gtk_label_set_ellipsize(GTK_LABEL(title), PANGO_ELLIPSIZE_END);
+    gtk_widget_set_tooltip_text(title, safe);
+    g_free(safe);
+    gtk_box_pack_start(GTK_BOX(row), title, TRUE, TRUE, 0);
+    GtkWidget *type = ui_label(integer ? "int32" : "string", "tag", 0.5);
+    ui_add_class(type, integer ? "tag-int" : "tag-str");
+    gtk_box_pack_end(GTK_BOX(row), type, FALSE, FALSE, 0);
+    return row;
+}
+
 /* ---------------- data tables (GtkTreeView + GtkListStore) ---------------- */
 
 GtkWidget *ui_table_view(void)
 {
     GtkWidget *view = gtk_tree_view_new();
-    gtk_tree_view_set_grid_lines(GTK_TREE_VIEW(view), GTK_TREE_VIEW_GRID_LINES_HORIZONTAL);
+    gtk_tree_view_set_grid_lines(GTK_TREE_VIEW(view), GTK_TREE_VIEW_GRID_LINES_NONE);
+    gtk_tree_view_set_headers_clickable(GTK_TREE_VIEW(view), FALSE);
     gtk_tree_view_set_enable_search(GTK_TREE_VIEW(view), FALSE);
     return view;
 }
@@ -368,19 +405,30 @@ GtkListStore *ui_table_store(GtkWidget *view, size_t ncols, char **titles)
     g_list_free(old);
     gtk_tree_view_set_model(tv, NULL);
 
-    GType *types = g_new(GType, ncols + 1);
+    /* A single extra boolean controls the stripe across an entire row. */
+    GType *types = g_new(GType, ncols + 2);
     for (size_t i = 0; i <= ncols; i++)
         types[i] = G_TYPE_STRING;
-    GtkListStore *store = gtk_list_store_newv((gint)(ncols + 1), types);
+    types[ncols + 1] = G_TYPE_BOOLEAN;
+    GtkListStore *store = gtk_list_store_newv((gint)(ncols + 2), types);
     g_free(types);
 
-    GdkRGBA muted;
+    GdkRGBA muted, stripe;
     ui_color(view, "bt_muted", &muted);
+    ui_color(view, "bt_text", &stripe);
+    stripe.alpha = 0.035;
     for (size_t i = 0; i <= ncols; i++) {
         GtkCellRenderer *r = gtk_cell_renderer_text_new();
-        g_object_set(r, "ypad", 5, "xpad", 10, "single-paragraph-mode", TRUE, NULL);
+        g_object_set(r, "ypad", 9, "xpad", 14, "single-paragraph-mode", TRUE, "cell-background-rgba", &stripe, NULL);
         char *title = g_utf8_make_valid(i == 0 ? "#" : titles[i - 1], -1);
         GtkTreeViewColumn *col = gtk_tree_view_column_new_with_attributes(title, r, "text", (gint)i, NULL);
+        gtk_tree_view_column_add_attribute(col, r, "cell-background-set", (gint)ncols + 1);
+        /* Plain labels keep underscores in CSV names literal. */
+        GtkWidget *label = ui_label(title, NULL, 0);
+        gtk_label_set_ellipsize(GTK_LABEL(label), PANGO_ELLIPSIZE_END);
+        gtk_widget_set_tooltip_text(label, title);
+        gtk_widget_show(label);
+        gtk_tree_view_column_set_widget(col, label);
         g_free(title);
         gtk_tree_view_column_set_resizable(col, TRUE);
         if (i == 0) {
@@ -388,8 +436,9 @@ GtkListStore *ui_table_store(GtkWidget *view, size_t ncols, char **titles)
             g_object_set(r, "foreground-rgba", &muted, "family", "monospace", "xalign", 1.0, NULL);
             gtk_tree_view_column_set_min_width(col, 48);
         } else {
-            /* columns are as wide as their text, between 80 and 360 px */
-            gtk_tree_view_column_set_min_width(col, 80);
+            /* columns are as wide as their text, sharing spare width */
+            gtk_tree_view_column_set_expand(col, TRUE);
+            gtk_tree_view_column_set_min_width(col, 88);
             gtk_tree_view_column_set_max_width(col, 360);
         }
         gtk_tree_view_append_column(tv, col);
@@ -403,7 +452,7 @@ void ui_table_add_row(GtkListStore *store, size_t number, size_t ncols, char **v
     char num[32];
     snprintf(num, sizeof num, "%zu", number);
     gtk_list_store_append(store, &it);
-    gtk_list_store_set(store, &it, 0, num, -1);
+    gtk_list_store_set(store, &it, 0, num, (gint)ncols + 1, number % 2 == 0, -1);
     for (size_t c = 0; c < ncols; c++) {
         /* GTK needs valid UTF-8; invalid bytes are shown as U+FFFD. */
         char *safe = g_utf8_make_valid(values[c], -1);
