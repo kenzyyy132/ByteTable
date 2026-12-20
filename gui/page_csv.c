@@ -19,6 +19,7 @@ void csv_state_free(App *app)
     app->csv_loaded = FALSE;
     app->table_ready = FALSE;
     app->conv_done = FALSE;
+    app->conv_layout = (BtFileLayout){0};
     app->val_state = VAL_NONE;
 }
 
@@ -48,6 +49,8 @@ static void refresh_import(App *app)
     gtk_label_set_text(GTK_LABEL(app->imp_path), disp);
     g_free(disp);
     ui_set_size(app->imp_size, app->imp_size_sub, app->csv_size);
+    if (app->csv_size < 1000)
+        gtk_label_set_text(GTK_LABEL(app->imp_size_sub), "");
     snprintf(buf, sizeof buf, "%zu", records);
     gtk_label_set_text(GTK_LABEL(app->imp_rows), buf);
     snprintf(buf, sizeof buf, "%zu", ncols);
@@ -70,7 +73,7 @@ static void refresh_import(App *app)
     if (shown < records)
         snprintf(buf, sizeof buf, "First %zu of %zu records", shown, records);
     else
-        snprintf(buf, sizeof buf, "All %zu records", records);
+        snprintf(buf, sizeof buf, "All %zu record%s", records, PLURAL(records));
     gtk_label_set_text(GTK_LABEL(app->imp_note), buf);
 
     gtk_stack_set_visible_child_name(GTK_STACK(app->imp_stack), "loaded");
@@ -124,6 +127,55 @@ static GtkWidget *tile_rule(const char *text)
     return row;
 }
 
+/* Read the current choices when returning from Schema, including manual edits. */
+static void update_profile(GtkWidget *page, gpointer data)
+{
+    (void)page;
+    App *app = data;
+    ui_clear_container(app->imp_fields);
+    size_t ints = 0;
+    for (size_t i = 0; i < app->sch_count; i++) {
+        gboolean integer = gtk_combo_box_get_active(GTK_COMBO_BOX(app->sch_combo[i])) == 0;
+        GtkWidget *row = ui_column(app->csv.rows[0].fields[i], i, integer);
+        gtk_box_pack_start(GTK_BOX(app->imp_fields), row, FALSE, FALSE, 0);
+        ints += integer;
+    }
+    app->types[0] = app->sch_count - ints;
+    app->types[2] = ints;
+    char text[32];
+    g_snprintf(text, sizeof text, "%zu", ints);
+    gtk_label_set_text(GTK_LABEL(app->imp_ints), text);
+    g_snprintf(text, sizeof text, "%zu", app->types[0]);
+    gtk_label_set_text(GTK_LABEL(app->imp_strings), text);
+    g_snprintf(text, sizeof text, "%zu", app->sch_count);
+    gtk_label_set_text(GTK_LABEL(app->imp_total), text);
+    gtk_widget_show_all(app->imp_fields);
+    gtk_widget_queue_draw(app->imp_types);
+}
+
+static GtkWidget *profile_panel(App *app)
+{
+    GtkWidget *panel = ui_tile("profile", 14);
+    gtk_box_pack_start(GTK_BOX(panel), ui_label("Column types", "tile-title", 0), FALSE, FALSE, 0);
+    GtkWidget *summary = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 18);
+    app->imp_types = ui_ring(app->types, &app->imp_total);
+    gtk_box_pack_start(GTK_BOX(summary), app->imp_types, FALSE, FALSE, 0);
+    GtkWidget *labels = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_widget_set_valign(labels, GTK_ALIGN_CENTER);
+    gtk_box_pack_start(GTK_BOX(labels), ui_key("int32", "sw-violet", &app->imp_ints), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(labels), ui_key("string", "sw-mint", &app->imp_strings), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(summary), labels, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(panel), summary, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(panel), ui_label("Current schema", "section-title", 0), FALSE, FALSE, 0);
+    GtkWidget *scroll = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    app->imp_fields = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+    gtk_container_add(GTK_CONTAINER(scroll), app->imp_fields);
+    gtk_box_pack_start(GTK_BOX(panel), scroll, TRUE, TRUE, 0);
+    g_signal_connect(panel, "map", G_CALLBACK(update_profile), app);
+    return panel;
+}
+
 GtkWidget *page_import_new(App *app)
 {
     GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
@@ -132,27 +184,28 @@ GtkWidget *page_import_new(App *app)
     gtk_box_pack_start(GTK_BOX(actions), open, FALSE, FALSE, 0);
 
     GtkWidget *body;
-    GtkWidget *page = ui_page("Import",
-                              "Load a comma-separated file whose first row holds the column names. "
-                              "The file is only read, never changed.",
+    GtkWidget *page = ui_page("Import CSV", "Preview the source data and review column types before conversion.",
                               actions, &body);
     app->imp_stack = gtk_stack_new();
     gtk_box_pack_start(GTK_BOX(body), app->imp_stack, TRUE, TRUE, 0);
 
-    /* ---- before a file is loaded: a large drop tile and two tiles with the real rules ---- */
+    /* Drop target, format guide, requirements and shortcuts. */
     GtkWidget *eg = ui_bento();
-    GtkWidget *drop = ui_tile("hero-lavender", 8);
+    GtkWidget *drop = ui_tile("hero-mint", 8);
     ui_add_class(drop, "dropzone");
     gtk_widget_set_hexpand(drop, TRUE);
     gtk_widget_set_vexpand(drop, TRUE);
-    GtkWidget *di = ui_icon("bt-import-symbolic", 40);
+    GtkWidget *di = ui_icon("bt-import-symbolic", 32);
     ui_add_class(di, "hero-icon");
     gtk_widget_set_halign(di, GTK_ALIGN_START);
-    gtk_box_pack_start(GTK_BOX(drop), di, FALSE, FALSE, 0);
+    GtkWidget *prompt = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    gtk_box_pack_start(GTK_BOX(prompt), di, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(prompt), ui_label("CSV", "hero-name", 0), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(drop), prompt, FALSE, FALSE, 0);
     GtkWidget *grow = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_box_pack_start(GTK_BOX(drop), grow, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(drop), ui_label("Drop a CSV file here", "hero-title", 0), FALSE, FALSE, 0);
-    GtkWidget *dt = ui_label("Or browse for one. The whole window accepts a dropped .csv or .btbl file.",
+    GtkWidget *dt = ui_label("Drop a .btbl file anywhere to open it in the binary reader.",
                              "hero-text", 0);
     gtk_label_set_line_wrap(GTK_LABEL(dt), TRUE);
     gtk_box_pack_start(GTK_BOX(drop), dt, FALSE, FALSE, 0);
@@ -163,16 +216,26 @@ GtkWidget *page_import_new(App *app)
     gtk_box_pack_start(GTK_BOX(drow), browse, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(drow), demo_menu_button_new(app, "light", FALSE), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(drop), drow, FALSE, FALSE, 0);
-    gtk_grid_attach(GTK_GRID(eg), drop, 0, 0, 2, 2);
+    gtk_grid_attach(GTK_GRID(eg), drop, 0, 0, 2, 1);
 
-    GtkWidget *rules = ui_tile(NULL, 12);
-    gtk_box_pack_start(GTK_BOX(rules), ui_label("What the file needs", "tile-title", 0), FALSE, FALSE, 0);
+    static const BtFileLayout empty = {0};
+    GtkWidget *format = ui_tile("profile", 12);
+    gtk_box_pack_start(GTK_BOX(format), ui_label("Inside a BTBL file", "tile-title", 0), FALSE, FALSE, 0);
+    GtkWidget *layers = ui_layers(&empty);
+    gtk_box_pack_start(GTK_BOX(format), layers, TRUE, TRUE, 0);
+    GtkWidget *about = ui_label("The header identifies the format. The schema describes each column so the reader can decode the records.", "tile-text", 0);
+    gtk_label_set_line_wrap(GTK_LABEL(about), TRUE);
+    gtk_box_pack_end(GTK_BOX(format), about, FALSE, FALSE, 0);
+    gtk_grid_attach(GTK_GRID(eg), format, 2, 0, 1, 1);
+
+    GtkWidget *rules = ui_tile("rules", 13);
+    gtk_box_pack_start(GTK_BOX(rules), ui_label("CSV requirements", "tile-title", 0), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(rules), tile_rule("First row holds the column names"), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(rules), tile_rule("Comma separated; quotes, LF or CRLF allowed"), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(rules), tile_rule("Comma-separated fields with optional quotes and LF, CRLF or CR endings"), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(rules), tile_rule("Up to 64 MiB and 256 columns"), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(rules), tile_rule("Column types: int32 or string"), FALSE, FALSE, 0);
-    gtk_widget_set_vexpand(rules, TRUE);
-    gtk_grid_attach(GTK_GRID(eg), rules, 2, 0, 1, 1);
+    gtk_box_pack_start(GTK_BOX(rules), tile_rule("Each column stores int32 or string values"), FALSE, FALSE, 0);
+    gtk_widget_set_vexpand(rules, FALSE);
+    gtk_grid_attach(GTK_GRID(eg), rules, 0, 1, 2, 1);
 
     GtkWidget *keys = ui_tile(NULL, 10);
     gtk_box_pack_start(GTK_BOX(keys), ui_label("Shortcuts", "tile-title", 0), FALSE, FALSE, 0);
@@ -181,11 +244,11 @@ GtkWidget *page_import_new(App *app)
     gtk_box_pack_start(GTK_BOX(keys), tile_line("Ctrl+1 … 5", "Switch page"), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(keys), tile_line("F5", "Validate"), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(keys), tile_line("Ctrl+Enter", "Convert"), FALSE, FALSE, 0);
-    gtk_widget_set_vexpand(keys, TRUE);
+    gtk_widget_set_vexpand(keys, FALSE);
     gtk_grid_attach(GTK_GRID(eg), keys, 2, 1, 1, 1);
     gtk_stack_add_named(GTK_STACK(app->imp_stack), eg, "empty");
 
-    /* ---- after loading: file hero, two counts, then the preview ---- */
+    /* File summary, counts, preview and the chosen column types. */
     GtkWidget *lg = ui_bento();
     GtkWidget *hero = ui_tile("hero-mint", 4);
     gtk_widget_set_hexpand(hero, TRUE);
@@ -228,20 +291,34 @@ GtkWidget *page_import_new(App *app)
     g_signal_connect(again, "clicked", G_CALLBACK(on_open_csv), app);
     gtk_box_pack_start(GTK_BOX(brow), again, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hero), brow, FALSE, FALSE, 0);
-    gtk_grid_attach(GTK_GRID(lg), hero, 0, 0, 2, 2);
+    gtk_grid_attach(GTK_GRID(lg), hero, 0, 0, 6, 2);
 
     GtkWidget *sub;
     GtkWidget *rt = ui_tile("tile-stat", 0);
-    gtk_box_pack_start(GTK_BOX(rt), ui_metric("Records", &app->imp_rows, &sub), FALSE, FALSE, 0);
-    gtk_label_set_text(GTK_LABEL(sub), "rows after the header");
-    gtk_grid_attach(GTK_GRID(lg), rt, 2, 0, 1, 1);
+    GtkWidget *records = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    gtk_box_pack_start(GTK_BOX(records), ui_metric("Records", &app->imp_rows, &sub), TRUE, TRUE, 0);
+    GtkWidget *rows_icon = ui_icon("bt-reader-symbolic", 18);
+    gtk_widget_set_valign(rows_icon, GTK_ALIGN_CENTER);
+    gtk_box_pack_end(GTK_BOX(records), rows_icon, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(rt), records, TRUE, TRUE, 0);
+    gtk_label_set_text(GTK_LABEL(sub), "Data rows");
+    ui_add_class(rt, "tile-mint");
+    gtk_grid_attach(GTK_GRID(lg), rt, 6, 0, 3, 1);
     GtkWidget *ct = ui_tile("tile-stat", 0);
-    gtk_box_pack_start(GTK_BOX(ct), ui_metric("Columns", &app->imp_cols, &sub), FALSE, FALSE, 0);
-    gtk_label_set_text(GTK_LABEL(sub), "fields in the header row");
-    gtk_grid_attach(GTK_GRID(lg), ct, 2, 1, 1, 1);
+    GtkWidget *columns = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    gtk_box_pack_start(GTK_BOX(columns), ui_metric("Columns", &app->imp_cols, &sub), TRUE, TRUE, 0);
+    GtkWidget *cols_icon = ui_icon("bt-schema-symbolic", 18);
+    gtk_widget_set_valign(cols_icon, GTK_ALIGN_CENTER);
+    gtk_box_pack_end(GTK_BOX(columns), cols_icon, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(ct), columns, TRUE, TRUE, 0);
+    gtk_label_set_text(GTK_LABEL(sub), "Header fields");
+    ui_add_class(ct, "tile-purple");
+    gtk_grid_attach(GTK_GRID(lg), ct, 6, 1, 3, 1);
+    gtk_grid_attach(GTK_GRID(lg), profile_panel(app), 9, 0, 4, 3);
 
     GtkWidget *extra, *pbody;
     GtkWidget *preview = ui_panel("Data preview", &extra, &pbody, FALSE);
+    ui_add_class(preview, "table-panel");
     gtk_widget_set_vexpand(preview, TRUE);
     app->imp_note = ui_label("", "panel-meta", 1);
     gtk_box_pack_end(GTK_BOX(extra), app->imp_note, FALSE, FALSE, 0);
@@ -249,7 +326,7 @@ GtkWidget *page_import_new(App *app)
     app->imp_preview = ui_table_view();
     gtk_container_add(GTK_CONTAINER(scroll), app->imp_preview);
     gtk_box_pack_start(GTK_BOX(pbody), scroll, TRUE, TRUE, 0);
-    gtk_grid_attach(GTK_GRID(lg), preview, 0, 2, 3, 1);
+    gtk_grid_attach(GTK_GRID(lg), preview, 0, 2, 9, 1);
     gtk_stack_add_named(GTK_STACK(app->imp_stack), lg, "loaded");
     return page;
 }
@@ -287,6 +364,7 @@ static void set_verdict(App *app, MsgKind kind, const char *title, const char *t
         ui_set_class(app->val_verdict, classes[i], i == (int)kind);
     gtk_image_set_from_icon_name(GTK_IMAGE(app->val_icon), icons[kind], GTK_ICON_SIZE_BUTTON);
     gtk_label_set_text(GTK_LABEL(app->val_title), title);
+    gtk_widget_set_visible(app->sch_next, kind == MSG_OK);
     char *safe = g_utf8_make_valid(text, -1); /* text may quote non-UTF-8 CSV bytes */
     gtk_label_set_text(GTK_LABEL(app->val_text), safe);
     g_free(safe);
@@ -335,12 +413,21 @@ static void refresh_column_checks(App *app)
             snprintf(buf, sizeof buf, "—");
         gtk_label_set_text(GTK_LABEL(app->sch_check[c]), buf);
         ui_set_class(app->sch_check[c], "ok", state == CHECK_OK);
+        ui_set_class(app->sch_combo[c], "integer", gtk_combo_box_get_active(GTK_COMBO_BOX(app->sch_combo[c])) == 0);
         ui_set_class(app->sch_check[c], "bad", state == CHECK_BAD);
         ui_set_class(app->sch_row[c], "has-error", state == CHECK_BAD);
         n_ok += state == CHECK_OK;
         n_bad += state == CHECK_BAD;
     }
+    app->checks[0] = n_ok;
+    app->checks[1] = n_bad;
+    app->checks[2] = app->sch_count - n_ok - n_bad;
     char n[24];
+    g_snprintf(n, sizeof n, "%zu", app->sch_count);
+    gtk_label_set_text(GTK_LABEL(app->sch_total), n);
+    g_snprintf(n, sizeof n, "%zu", app->checks[2]);
+    gtk_label_set_text(GTK_LABEL(app->sch_unknown), n);
+    gtk_widget_queue_draw(app->sch_ring);
     if (app->val_state == VAL_NONE || app->sch_count == 0) {
         gtk_label_set_text(GTK_LABEL(app->sch_ok_n), "—");
         gtk_label_set_text(GTK_LABEL(app->sch_bad_n), "—");
@@ -438,7 +525,7 @@ static gboolean app_validate(App *app)
     refresh_column_checks(app);
     if (rc == 0) {
         app->table_ready = TRUE;
-        snprintf(title, sizeof title, "All %zu records are valid", app->table.row_count);
+        snprintf(title, sizeof title, "%zu valid record%s", app->table.row_count, PLURAL(app->table.row_count));
         snprintf(text, sizeof text, "Every value matches its column type (%zu columns). You can convert now.",
                  schema.column_count);
         set_verdict(app, MSG_OK, title, text);
@@ -453,7 +540,7 @@ static gboolean app_validate(App *app)
             snprintf(text, sizeof text, "Fix the CSV or change a column type, then validate again. "
                      "Click a problem to jump to its column.");
         set_verdict(app, MSG_ERROR, title, text);
-        app_status(app, MSG_ERROR, "Validation failed: %zu problem(s).", app->errors.total);
+        app_status(app, MSG_ERROR, "Validation failed: %zu problem%s.", app->errors.total, PLURAL(app->errors.total));
     }
     app_refresh_meta(app);
     return rc == 0;
@@ -467,7 +554,7 @@ static void on_validate(GtkWidget *b, gpointer data)
 
 static void on_schema_changed(GtkComboBox *combo, gpointer data)
 {
-    (void)combo;
+    ui_set_class(GTK_WIDGET(combo), "integer", gtk_combo_box_get_active(combo) == 0);
     App *app = data;
     if (app->val_state == VAL_NONE)
         return;
@@ -575,7 +662,7 @@ static void rebuild_schema(App *app)
     gtk_widget_show_all(app->sch_list);
 
     char meta[64];
-    snprintf(meta, sizeof meta, "%zu from the header row", header->count);
+    snprintf(meta, sizeof meta, "%zu column%s", header->count, PLURAL(header->count));
     gtk_label_set_text(GTK_LABEL(app->sch_meta), meta);
 
     app->val_state = VAL_NONE;
@@ -600,6 +687,12 @@ static void on_go_import(GtkWidget *b, gpointer data)
     app_show_page(data, PAGE_IMPORT);
 }
 
+static void on_go_convert(GtkWidget *button, gpointer data)
+{
+    (void)button;
+    app_show_page(data, PAGE_CONVERT);
+}
+
 GtkWidget *page_schema_new(App *app)
 {
     GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
@@ -612,16 +705,14 @@ GtkWidget *page_schema_new(App *app)
     gtk_box_pack_start(GTK_BOX(actions), app->btn_validate, FALSE, FALSE, 0);
 
     GtkWidget *body;
-    GtkWidget *page = ui_page("Schema",
-                              "Each column takes its name from the CSV header. Choose a type per column, "
-                              "then validate every record.",
+    GtkWidget *page = ui_page("Schema & validation", "Choose a type for each column, then check every record.",
                               actions, &body);
     GtkWidget *split = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
     gtk_box_pack_start(GTK_BOX(body), split, TRUE, TRUE, 0);
 
     /* left: compact column editor */
     GtkWidget *extra, *lbody;
-    GtkWidget *left = ui_panel("Columns", &extra, &lbody, FALSE);
+    GtkWidget *left = ui_panel("Column editor", &extra, &lbody, FALSE);
     gtk_box_set_spacing(GTK_BOX(lbody), 0);
     app->sch_meta = ui_label("", "panel-meta", 1);
     gtk_box_pack_end(GTK_BOX(extra), app->sch_meta, FALSE, FALSE, 0);
@@ -650,20 +741,21 @@ GtkWidget *page_schema_new(App *app)
     gtk_box_pack_start(GTK_BOX(lbody), ls, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(split), left, TRUE, TRUE, 0);
 
-    /* right: column counts, the verdict, then the problem inspector */
+    /* Right side: column checks and problem list. The verdict sits below the editor. */
     GtkWidget *right = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
-    gtk_widget_set_size_request(right, 340, -1);
-    GtkWidget *counts = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
-    gtk_box_set_homogeneous(GTK_BOX(counts), TRUE);
-    GtkWidget *csub;
-    GtkWidget *okt = ui_tile("tile-mint", 0);
-    gtk_box_pack_start(GTK_BOX(okt), ui_metric("Valid columns", &app->sch_ok_n, &csub), FALSE, FALSE, 0);
-    gtk_label_set_text(GTK_LABEL(csub), "no problem found");
-    gtk_box_pack_start(GTK_BOX(counts), okt, TRUE, TRUE, 0);
-    GtkWidget *badt = ui_tile("tile-peach", 0);
-    gtk_box_pack_start(GTK_BOX(badt), ui_metric("With issues", &app->sch_bad_n, &csub), FALSE, FALSE, 0);
-    gtk_label_set_text(GTK_LABEL(csub), "columns to fix");
-    gtk_box_pack_start(GTK_BOX(counts), badt, TRUE, TRUE, 0);
+    gtk_widget_set_size_request(right, 352, -1);
+    GtkWidget *counts = ui_tile("profile", 10);
+    gtk_box_pack_start(GTK_BOX(counts), ui_label("Column checks", "tile-title", 0), FALSE, FALSE, 0);
+    GtkWidget *chart = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 20);
+    app->sch_ring = ui_ring(app->checks, &app->sch_total);
+    gtk_box_pack_start(GTK_BOX(chart), app->sch_ring, FALSE, FALSE, 0);
+    GtkWidget *labels = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_widget_set_valign(labels, GTK_ALIGN_CENTER);
+    gtk_box_pack_start(GTK_BOX(labels), ui_key("Valid", "sw-mint", &app->sch_ok_n), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(labels), ui_key("With issues", "sw-peach", &app->sch_bad_n), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(labels), ui_key("Unchecked", "sw-violet", &app->sch_unknown), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(chart), labels, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(counts), chart, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(right), counts, FALSE, FALSE, 0);
 
     app->val_verdict = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
@@ -678,11 +770,17 @@ GtkWidget *page_schema_new(App *app)
     gtk_label_set_max_width_chars(GTK_LABEL(app->val_title), 36);
     app->val_text = ui_label("", "verdict-text", 0);
     gtk_label_set_line_wrap(GTK_LABEL(app->val_text), TRUE);
-    gtk_label_set_max_width_chars(GTK_LABEL(app->val_text), 40);
+    gtk_label_set_line_wrap_mode(GTK_LABEL(app->val_text), PANGO_WRAP_WORD_CHAR);
     gtk_box_pack_start(GTK_BOX(vt), app->val_title, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vt), app->val_text, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(app->val_verdict), vt, TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(right), app->val_verdict, FALSE, FALSE, 0);
+    app->sch_next = ui_button("bt-arrow-right-symbolic", "Continue", "primary", "Go to Convert (Ctrl+3)");
+    gtk_widget_set_valign(app->sch_next, GTK_ALIGN_CENTER);
+    gtk_widget_show_all(app->sch_next);
+    gtk_widget_set_no_show_all(app->sch_next, TRUE);
+    g_signal_connect(app->sch_next, "clicked", G_CALLBACK(on_go_convert), app);
+    gtk_box_pack_end(GTK_BOX(app->val_verdict), app->sch_next, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(left), app->val_verdict, FALSE, FALSE, 0);
 
     GtkWidget *rbody;
     GtkWidget *probs = ui_panel("Problems", &extra, &rbody, FALSE);
@@ -697,7 +795,7 @@ GtkWidget *page_schema_new(App *app)
     gtk_list_box_set_selection_mode(GTK_LIST_BOX(app->val_list), GTK_SELECTION_NONE);
     gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(app->val_list), TRUE);
     g_signal_connect(app->val_list, "row-activated", G_CALLBACK(on_error_activated), app);
-    GtkWidget *none = ui_label("No problems to show.", "muted", 0.5);
+    GtkWidget *none = ui_label("No problems to show", "muted", 0.5);
     gtk_widget_set_margin_top(none, 24);
     gtk_widget_show(none);
     gtk_list_box_set_placeholder(GTK_LIST_BOX(app->val_list), none);
@@ -718,8 +816,10 @@ static void set_step(App *app, int i, const char *state, const char *sub)
 {
     ui_set_class(app->step_box[i], "done", g_strcmp0(state, "done") == 0);
     ui_set_class(app->step_box[i], "failed", g_strcmp0(state, "failed") == 0);
-    gtk_label_set_text(GTK_LABEL(app->step_sub[i]), sub);
-    gtk_widget_set_tooltip_text(app->step_sub[i], sub);
+    char *safe = g_utf8_make_valid(sub, -1);
+    gtk_label_set_text(GTK_LABEL(app->step_sub[i]), safe);
+    gtk_widget_set_tooltip_text(app->step_sub[i], safe);
+    g_free(safe);
     if (i > 0)
         ui_set_class(app->step_link[i - 1], "done", g_strcmp0(state, "done") == 0);
 }
@@ -774,8 +874,10 @@ void convert_refresh_steps(App *app)
 static void draw_text(GtkWidget *w, cairo_t *cr, double x, double y, const char *text, const GdkRGBA *c)
 {
     PangoLayout *pl = gtk_widget_create_pango_layout(w, text);
+    int width;
+    pango_layout_get_pixel_size(pl, &width, NULL);
     gdk_cairo_set_source_rgba(cr, c);
-    cairo_move_to(cr, x, y);
+    cairo_move_to(cr, x - width / 2, y);
     pango_cairo_show_layout(cr, pl);
     g_object_unref(pl);
 }
@@ -784,88 +886,44 @@ static gboolean on_chart_draw(GtkWidget *w, cairo_t *cr, gpointer data)
 {
     App *app = data;
     double width = gtk_widget_get_allocated_width(w);
-    GdkRGBA text2, muted, track, csv, c;
-    ui_color(w, "bt_text2", &text2);
-    ui_color(w, "bt_muted", &muted);
-    ui_color(w, "bt_raised", &track);
-    ui_color(w, "bt_text2", &csv);
-    csv.alpha = 0.55;
-
-    if (!app->conv_done) {
-        draw_text(w, cr, 0, 6, "Convert the file to measure both sizes on disk.", &muted);
-        return FALSE;
-    }
-
-    const double label_w = 58, value_w = 112, bar_h = 26, gap = 16, r = bar_h / 2;
-    double avail = width - label_w - value_w;
-    if (avail < 60)
-        avail = 60;
-    double maxv = (double)(app->conv_csv_size > app->conv_bin_size ? app->conv_csv_size : app->conv_bin_size);
-    if (maxv <= 0)
-        maxv = 1;
-    char *text;
-
-    /* CSV: one neutral bar on a rounded track */
-    double y = 0;
-    draw_text(w, cr, 0, y + 4, "CSV", &text2);
-    gdk_cairo_set_source_rgba(cr, &track);
-    ui_rounded_rect(cr, label_w, y, avail, bar_h, r);
-    cairo_fill(cr);
-    double cw = avail * (double)app->conv_csv_size / maxv;
-    gdk_cairo_set_source_rgba(cr, &csv);
-    ui_rounded_rect(cr, label_w, y, cw > bar_h ? cw : bar_h, bar_h, r);
-    cairo_fill(cr);
-    text = g_strdup_printf("%zu B", app->conv_csv_size);
-    draw_text(w, cr, label_w + avail + 12, y + 4, text, &text2);
-    g_free(text);
-
-    /* BTBL: the same scale, split into header / schema / records */
-    y += bar_h + gap;
-    draw_text(w, cr, 0, y + 4, "BTBL", &text2);
-    gdk_cairo_set_source_rgba(cr, &track);
-    ui_rounded_rect(cr, label_w, y, avail, bar_h, r);
-    cairo_fill(cr);
-    size_t parts[3] = {app->conv_layout.header_size, app->conv_layout.schema_size, app->conv_layout.records_size};
-    const char *tokens[3] = {"region_header", "region_schema", "region_records"};
-    const char *names[3] = {"Header", "Schema", "Records"};
-    double bw = avail * (double)app->conv_bin_size / maxv;
-    double x = label_w;
-    cairo_save(cr);
-    ui_rounded_rect(cr, label_w, y, bw > bar_h ? bw : bar_h, bar_h, r);
-    cairo_clip(cr);
-    for (int i = 0; i < 3; i++) {
-        double pw = avail * (double)parts[i] / maxv;
-        if (parts[i] > 0 && pw < 4)
-            pw = 4;
-        ui_color(w, tokens[i], &c);
-        gdk_cairo_set_source_rgba(cr, &c);
-        cairo_rectangle(cr, x, y, pw > 2 ? pw - 2 : pw, bar_h);
-        cairo_fill(cr);
-        x += pw;
-    }
-    cairo_restore(cr);
-    text = g_strdup_printf("%zu B", app->conv_bin_size);
-    draw_text(w, cr, label_w + avail + 12, y + 4, text, &text2);
-    g_free(text);
-
-    /* legend: the real byte count of each region */
-    y += bar_h + 18;
-    x = label_w;
-    for (int i = 0; i < 3; i++) {
-        ui_color(w, tokens[i], &c);
-        gdk_cairo_set_source_rgba(cr, &c);
-        cairo_arc(cr, x + 5, y + 9, 5, 0, 2 * G_PI);
-        cairo_fill(cr);
-        text = g_strdup_printf("%s %zu B", names[i], parts[i]);
-        PangoLayout *pl = gtk_widget_create_pango_layout(w, text);
-        int tw, th;
-        pango_layout_get_pixel_size(pl, &tw, &th);
-        gdk_cairo_set_source_rgba(cr, &text2);
-        cairo_move_to(cr, x + 16, y);
-        pango_cairo_show_layout(cr, pl);
-        g_object_unref(pl);
-        g_free(text);
-        x += 16 + tw + 22;
+    double baseline = gtk_widget_get_allocated_height(w) - 24;
+    const char *labels[] = {"CSV", "BTBL", "Header", "Schema", "Records"};
+    const char *colors[] = {"bt_lavender", "bt_accent", "region_header", "region_schema", "region_records"};
+    const BtFileLayout *layout = &app->conv_layout;
+    size_t sizes[] = {app->csv_size, layout->file_size, layout->header_size, layout->schema_size, layout->records_size};
+    double scale = MAX(sizes[0], sizes[1]);
+    double slot = width / 5.5;
+    GdkRGBA text;
+    ui_color(w, "bt_text2", &text);
+    /* File totals on the left, BTBL regions on the right. Zero bytes
+     * get no bar, and no previous result survives a failed conversion. */
+    cairo_set_source_rgba(cr, 1, 1, 1, .12);
+    cairo_set_line_width(cr, 1);
+    cairo_move_to(cr, 2.25 * slot, 10);
+    cairo_line_to(cr, 2.25 * slot, baseline);
+    cairo_stroke(cr);
+    for (int i = 0; i < 5; i++) {
+        double x = slot * (i + (i < 2 ? .5 : 1.0));
+        double bar = MIN(84, slot * .68);
+        double height = scale ? (baseline - 25) * sizes[i] / scale : 0;
+        double y = baseline - height;
+        GdkRGBA color;
+        ui_color(w, colors[i], &color);
+        draw_text(w, cr, x, baseline + 4, labels[i], &text);
+        if (i > 0 && !app->conv_done)
+            continue;
+        if (height > 0) {
+            cairo_pattern_t *fill = cairo_pattern_create_linear(x, y, x, baseline);
+            cairo_pattern_add_color_stop_rgb(fill, 0, color.red, color.green, color.blue);
+            cairo_pattern_add_color_stop_rgba(fill, 1, color.red, color.green, color.blue, .38);
+            ui_rounded_rect(cr, x - bar / 2, y, bar, height, 10);
+            cairo_set_source(cr, fill);
+            cairo_fill(cr);
+            cairo_pattern_destroy(fill);
+        }
+        char *value = ui_size_text(sizes[i]);
+        draw_text(w, cr, x, y - 21, value, &color);
+        g_free(value);
     }
     return FALSE;
 }
@@ -878,9 +936,12 @@ static gboolean on_chart_draw(GtkWidget *w, cairo_t *cr, gpointer data)
 static void clear_convert_result(App *app)
 {
     app->conv_done = FALSE;
+    app->conv_layout = (BtFileLayout){0};
     g_free(app->conv_out_path);
     app->conv_out_path = NULL;
     ui_set_size(app->conv_m_csv, app->conv_m_csv_sub, app->csv_size);
+    if (app->csv_size < 1000)
+        gtk_label_set_text(GTK_LABEL(app->conv_m_csv_sub), "Original file");
     gtk_label_set_text(GTK_LABEL(app->conv_m_bin), "—");
     gtk_label_set_text(GTK_LABEL(app->conv_m_bin_sub), "not written yet");
     gtk_label_set_text(GTK_LABEL(app->conv_m_diff), "—");
@@ -888,9 +949,10 @@ static void clear_convert_result(App *app)
     ui_set_class(app->conv_m_diff, "up", FALSE);
     ui_set_class(app->conv_m_diff, "down", FALSE);
     gtk_label_set_text(GTK_LABEL(app->conv_m_shape), "—");
-    gtk_label_set_text(GTK_LABEL(app->conv_summary), "");
+    gtk_label_set_text(GTK_LABEL(app->conv_summary), "Convert to compare file sizes and see how many bytes each BTBL region uses.");
     gtk_widget_set_sensitive(app->conv_open_btn, FALSE);
     gtk_widget_queue_draw(app->conv_chart);
+    gtk_widget_queue_draw(app->conv_layers);
 }
 
 /* A new CSV was loaded: suggest an output name next to it and clear the result. */
@@ -1028,18 +1090,20 @@ static void show_convert_result(App *app, size_t written, gboolean same_shape)
     else
         snprintf(buf, sizeof buf, "same size");
     gtk_label_set_text(GTK_LABEL(app->conv_m_diff_sub), buf);
-    snprintf(buf, sizeof buf, "%zu × %zu", app->table.row_count, app->table.schema.column_count);
+    if (app->csv_size < 1000)
+        gtk_label_set_text(GTK_LABEL(app->conv_m_csv_sub), "Original file");
+    if (disk_size < 1000)
+        gtk_label_set_text(GTK_LABEL(app->conv_m_bin_sub), "Saved file");
+    snprintf(buf, sizeof buf, "%zu record%s × %zu column%s", app->table.row_count, PLURAL(app->table.row_count),
+             app->table.schema.column_count, PLURAL(app->table.schema.column_count));
     gtk_label_set_text(GTK_LABEL(app->conv_m_shape), buf);
 
     /* Honest explanation: binary is not compression, it can be larger. */
     double pct = app->csv_size > 0 ? 100.0 * (double)disk_size / (double)app->csv_size : 0.0;
     if (diff > 0)
-        snprintf(msg, sizeof msg, "The BTBL file is %lld bytes larger than the CSV (%.1f%% of its size). Every int32 "
-                 "takes 4 bytes and every string carries a 2-byte length, so short values can need more space "
-                 "than their CSV text.", diff, pct);
+        snprintf(msg, sizeof msg, "BTBL uses %.1f%% of the CSV size. Each integer needs 4 bytes and each string adds a 2-byte length.", pct);
     else if (diff < 0)
-        snprintf(msg, sizeof msg, "The BTBL file is %lld bytes smaller than the CSV (%.1f%% of its size). Numbers "
-                 "with many digits fit in 4 bytes, and commas, quotes and line breaks are not stored.", -diff, pct);
+        snprintf(msg, sizeof msg, "BTBL uses %.1f%% of the CSV size. Integers take 4 bytes each and CSV delimiters are omitted.", pct);
     else
         snprintf(msg, sizeof msg, "Both files are exactly %zu bytes.", disk_size);
     gtk_label_set_text(GTK_LABEL(app->conv_summary), msg);
@@ -1055,6 +1119,7 @@ static void show_convert_result(App *app, size_t written, gboolean same_shape)
                PLURAL(app->table.row_count), app->conv_out_path);
     gtk_widget_set_sensitive(app->conv_open_btn, TRUE);
     gtk_widget_queue_draw(app->conv_chart);
+    gtk_widget_queue_draw(app->conv_layers);
     app_refresh_meta(app);
 }
 
@@ -1073,15 +1138,15 @@ static GtkWidget *build_pipeline(App *app)
     static const char *titles[STEP_COUNT] = {"Source CSV", "Validate", "Encode", "BTBL file"};
     static const char *icons[STEP_COUNT] = {"bt-file-symbolic", "bt-check-symbolic", "bt-convert-symbolic",
                                             "bt-hex-symbolic"};
-    GtkWidget *bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    GtkWidget *bar = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
     ui_add_class(bar, "panel");
     ui_add_class(bar, "pipeline");
     for (int i = 0; i < STEP_COUNT; i++) {
         if (i > 0) {
             app->step_link[i - 1] = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
             ui_add_class(app->step_link[i - 1], "step-link");
-            gtk_widget_set_valign(app->step_link[i - 1], GTK_ALIGN_CENTER);
-            gtk_widget_set_size_request(app->step_link[i - 1], 12, 1);
+            gtk_widget_set_halign(app->step_link[i - 1], GTK_ALIGN_START);
+            gtk_widget_set_size_request(app->step_link[i - 1], 18, 8);
             gtk_box_pack_start(GTK_BOX(bar), app->step_link[i - 1], TRUE, TRUE, 0);
         }
         GtkWidget *step = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
@@ -1095,123 +1160,94 @@ static GtkWidget *build_pipeline(App *app)
         gtk_box_pack_start(GTK_BOX(text), ui_label(titles[i], "step-title", 0), FALSE, FALSE, 0);
         app->step_sub[i] = ui_label("", "step-sub", 0);
         gtk_label_set_ellipsize(GTK_LABEL(app->step_sub[i]), PANGO_ELLIPSIZE_END);
-        gtk_label_set_max_width_chars(GTK_LABEL(app->step_sub[i]), 24);
+        gtk_label_set_max_width_chars(GTK_LABEL(app->step_sub[i]), 36);
         gtk_box_pack_start(GTK_BOX(text), app->step_sub[i], FALSE, FALSE, 0);
-        gtk_box_pack_start(GTK_BOX(step), text, FALSE, TRUE, 0);
+        gtk_box_pack_start(GTK_BOX(step), text, TRUE, TRUE, 0);
         app->step_box[i] = step;
         gtk_box_pack_start(GTK_BOX(bar), step, FALSE, TRUE, 0);
     }
     return bar;
 }
 
-/* A gradient end tile of the conversion: key, big size, exact bytes. */
-static GtkWidget *end_tile(const char *cls, const char *icon, const char *key, GtkWidget **value, GtkWidget **sub)
-{
-    GtkWidget *t = ui_tile(cls, 2);
-    gtk_widget_set_hexpand(t, TRUE);
-    GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
-    GtkWidget *i = ui_icon(icon, 16);
-    ui_add_class(i, "chip-icon");
-    gtk_box_pack_start(GTK_BOX(top), i, FALSE, FALSE, 0);
-    GtkWidget *k = ui_label(key, "hero-key", 0);
-    gtk_widget_set_valign(k, GTK_ALIGN_CENTER);
-    gtk_box_pack_start(GTK_BOX(top), k, FALSE, FALSE, 0);
-    gtk_widget_set_margin_bottom(top, 6);
-    gtk_box_pack_start(GTK_BOX(t), top, FALSE, FALSE, 0);
-    *value = ui_label("—", "hero-number", 0);
-    gtk_box_pack_start(GTK_BOX(t), *value, FALSE, FALSE, 0);
-    *sub = ui_label(" ", "hero-sub", 0);
-    gtk_box_pack_start(GTK_BOX(t), *sub, FALSE, FALSE, 0);
-    return t;
-}
-
 GtkWidget *page_convert_new(App *app)
 {
-    app->conv_open_btn = ui_button("bt-reader-symbolic", "Open in Binary reader", "secondary",
-                                   "Decode the file you just wrote (Ctrl+4 shows the reader)");
+    app->conv_open_btn = ui_button("bt-reader-symbolic", "Open in reader", "secondary",
+                                   "Decode the file you just wrote");
     gtk_widget_set_sensitive(app->conv_open_btn, FALSE);
     g_signal_connect(app->conv_open_btn, "clicked", G_CALLBACK(on_open_in_reader), app);
 
     GtkWidget *body;
-    GtkWidget *page = ui_page("Conversion studio",
-                              "Validate the data, encode every value as little-endian binary, and save the file safely.",
+    GtkWidget *page = ui_page("Convert to binary", "Validate, encode and read the saved file back from disk.",
                               app->conv_open_btn, &body);
+    GtkWidget *grid = ui_bento();
+    gtk_box_pack_start(GTK_BOX(body), grid, TRUE, TRUE, 0);
 
-    /* source → change → output, all measured on disk */
-    GtkWidget *flow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
-    gtk_box_pack_start(GTK_BOX(flow),
-                       end_tile("hero-mint", "bt-file-symbolic", "Source CSV", &app->conv_m_csv, &app->conv_m_csv_sub),
-                       TRUE, TRUE, 0);
-    GtkWidget *mid = ui_tile("tile-delta", 2);
-    gtk_widget_set_size_request(mid, 210, -1);
-    GtkWidget *mtop = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
-    GtkWidget *arrow = ui_icon("bt-arrow-right-symbolic", 16);
-    ui_add_class(arrow, "delta-icon");
-    gtk_box_pack_start(GTK_BOX(mtop), arrow, FALSE, FALSE, 0);
-    GtkWidget *mk = ui_label("Size change", "kv-key", 0);
-    gtk_widget_set_valign(mk, GTK_ALIGN_CENTER);
-    gtk_box_pack_start(GTK_BOX(mtop), mk, FALSE, FALSE, 0);
-    gtk_widget_set_margin_bottom(mtop, 6);
-    gtk_box_pack_start(GTK_BOX(mid), mtop, FALSE, FALSE, 0);
-    app->conv_m_diff = ui_label("—", "delta-number", 0);
-    gtk_box_pack_start(GTK_BOX(mid), app->conv_m_diff, FALSE, FALSE, 0);
-    app->conv_m_diff_sub = ui_label(" ", "kv-sub", 0);
-    gtk_box_pack_start(GTK_BOX(mid), app->conv_m_diff_sub, FALSE, FALSE, 0);
-    GtkWidget *shape = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_widget_set_margin_top(shape, 8);
-    gtk_box_pack_start(GTK_BOX(shape), ui_label("Encoded", "kv-key", 0), FALSE, FALSE, 0);
-    app->conv_m_shape = ui_label("—", "shape-value", 0);
-    gtk_box_pack_start(GTK_BOX(shape), app->conv_m_shape, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(mid), shape, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(mid), ui_label("records × columns", "kv-sub", 0), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(flow), mid, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(flow),
-                       end_tile("hero-lavender", "bt-hex-symbolic", "BTBL file", &app->conv_m_bin, &app->conv_m_bin_sub),
-                       TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(body), flow, FALSE, FALSE, 0);
-
-    gtk_box_pack_start(GTK_BOX(body), build_pipeline(app), FALSE, FALSE, 0);
-
-    GtkWidget *lower = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
-    gtk_box_set_homogeneous(GTK_BOX(lower), TRUE);
-
-    /* destination and the convert action */
-    GtkWidget *dbody;
-    GtkWidget *dest = ui_panel("Destination", NULL, &dbody, TRUE);
+    GtkWidget *dest = ui_tile("hero-mint", 8);
+    ui_add_class(dest, "destination");
+    gtk_widget_set_hexpand(dest, TRUE);
+    gtk_box_pack_start(GTK_BOX(dest), ui_label("Output file", "hero-name", 0), FALSE, FALSE, 0);
     app->conv_entry = gtk_entry_new();
     ui_add_class(app->conv_entry, "mono");
     gtk_entry_set_placeholder_text(GTK_ENTRY(app->conv_entry), "/path/to/output.btbl");
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_box_pack_start(GTK_BOX(row), app->conv_entry, TRUE, TRUE, 0);
-    app->btn_convert = ui_button("bt-convert-symbolic", "Convert", "primary", "Validate, encode and save (Ctrl+Enter)");
-    g_signal_connect(app->btn_convert, "clicked", G_CALLBACK(on_convert), app); /* Ctrl+Enter: main.c */
-    GtkWidget *browse = ui_button("bt-save-symbolic", NULL, "secondary", "Choose the output file");
+    GtkWidget *browse = ui_button("bt-save-symbolic", NULL, "light", "Choose the output file");
     g_signal_connect(browse, "clicked", G_CALLBACK(on_browse_output), app);
     gtk_box_pack_start(GTK_BOX(row), browse, FALSE, FALSE, 0);
+    app->btn_convert = ui_button("bt-convert-symbolic", "Convert", "primary", "Validate, encode and save (Ctrl+Enter)");
+    g_signal_connect(app->btn_convert, "clicked", G_CALLBACK(on_convert), app);
     gtk_box_pack_start(GTK_BOX(row), app->btn_convert, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(dbody), row, FALSE, FALSE, 0);
-    GtkWidget *note = ui_label("Written to a temporary file, flushed with fsync(), then renamed over the target, "
-                               "so an existing file is never left half-written.", "muted", 0);
+    gtk_box_pack_start(GTK_BOX(dest), row, FALSE, FALSE, 0);
+    GtkWidget *note = ui_label("ByteTable writes a temporary file, calls fsync(), then renames it into place.",
+                               "hero-text", 0);
     gtk_label_set_line_wrap(GTK_LABEL(note), TRUE);
-    gtk_box_pack_start(GTK_BOX(dbody), note, FALSE, FALSE, 0);
-    app->conv_banner = ui_notice_new();
-    gtk_box_pack_start(GTK_BOX(dbody), app->conv_banner, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(lower), dest, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(dest), note, FALSE, FALSE, 0);
+    gtk_grid_attach(GTK_GRID(grid), dest, 0, 0, 2, 1);
 
-    /* real sizes on disk, same scale for both files */
-    GtkWidget *sbody;
-    GtkWidget *sizes = ui_panel("Size comparison", NULL, &sbody, TRUE);
+    GtkWidget *results = ui_tile("comparison", 9);
+    gtk_widget_set_vexpand(results, TRUE);
+    GtkWidget *head = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    gtk_box_pack_start(GTK_BOX(head), ui_label("Size on disk", "tile-title", 0), TRUE, TRUE, 0);
+    app->conv_m_shape = ui_label("—", "panel-meta", 1);
+    gtk_widget_set_tooltip_text(app->conv_m_shape, "Encoded records × columns");
+    gtk_box_pack_end(GTK_BOX(head), app->conv_m_shape, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(results), head, FALSE, FALSE, 0);
+
+    GtkWidget *metrics = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    gtk_box_set_homogeneous(GTK_BOX(metrics), TRUE);
+    GtkWidget *source = ui_metric("Source CSV", &app->conv_m_csv, &app->conv_m_csv_sub);
+    GtkWidget *binary = ui_metric("Binary table", &app->conv_m_bin, &app->conv_m_bin_sub);
+    GtkWidget *delta = ui_metric("Change", &app->conv_m_diff, &app->conv_m_diff_sub);
+    ui_add_class(source, "tile-purple");
+    ui_add_class(binary, "tile-mint");
+    ui_add_class(app->conv_m_diff, "delta-number");
+    gtk_box_pack_start(GTK_BOX(metrics), source, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(metrics), binary, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(metrics), delta, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(results), metrics, FALSE, FALSE, 0);
+
     app->conv_chart = gtk_drawing_area_new();
-    gtk_widget_set_size_request(app->conv_chart, -1, 112);
+    gtk_widget_set_size_request(app->conv_chart, -1, 106);
+    ui_add_class(app->conv_chart, "size-chart");
+    gtk_widget_set_tooltip_text(app->conv_chart, "File sizes on the left and the three BTBL regions on the right. All five bars use the same byte scale.");
     g_signal_connect(app->conv_chart, "draw", G_CALLBACK(on_chart_draw), app);
-    gtk_box_pack_start(GTK_BOX(sbody), app->conv_chart, FALSE, FALSE, 0);
-    app->conv_summary = ui_label("", "summary", 0);
+    gtk_box_pack_start(GTK_BOX(results), app->conv_chart, TRUE, TRUE, 0);
+    app->conv_summary = ui_label("Convert a CSV to compare both file sizes.", "summary", 0);
     gtk_label_set_line_wrap(GTK_LABEL(app->conv_summary), TRUE);
-    gtk_box_pack_start(GTK_BOX(sbody), app->conv_summary, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(lower), sizes, TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(body), lower, TRUE, TRUE, 0);
-
+    gtk_box_pack_start(GTK_BOX(results), app->conv_summary, FALSE, FALSE, 0);
+    app->conv_banner = ui_notice_new();
+    gtk_box_pack_start(GTK_BOX(results), app->conv_banner, FALSE, FALSE, 0);
     ui_notice_set(app->conv_banner, MSG_INFO, "Load a CSV file, then convert it here.");
+    gtk_grid_attach(GTK_GRID(grid), results, 0, 1, 2, 1);
+
+    GtkWidget *rail = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
+    GtkWidget *format = ui_tile("profile", 16);
+    gtk_box_pack_start(GTK_BOX(format), ui_label("BTBL layout", "tile-title", 0), FALSE, FALSE, 0);
+    app->conv_layers = ui_layers(&app->conv_layout);
+    gtk_box_pack_start(GTK_BOX(format), app->conv_layers, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(rail), format, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(rail), build_pipeline(app), TRUE, TRUE, 0);
+    gtk_grid_attach(GTK_GRID(grid), rail, 2, 0, 1, 2);
     return page;
 }
 
@@ -1256,6 +1292,7 @@ void app_load_csv(App *app, const char *path)
 
     refresh_import(app);
     rebuild_schema(app);
+    update_profile(NULL, app);
     reset_convert(app);
     app_refresh_meta(app);
     size_t records = app->csv.row_count - 1, cols = app->csv.rows[0].count;

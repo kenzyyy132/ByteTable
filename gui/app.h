@@ -55,17 +55,22 @@ typedef struct {
     /* import page */
     GtkWidget *imp_stack, *imp_name, *imp_path, *imp_size, *imp_size_sub, *imp_rows, *imp_cols,
               *imp_preview, *imp_note, *imp_continue;
+    GtkWidget *imp_fields, *imp_types, *imp_total, *imp_ints, *imp_strings;
+    size_t types[3]; /* strings, unused, integers (ring colors) */
     /* schema page */
     GtkWidget *sch_list, *sch_meta, *sch_ok_n, *sch_bad_n;
     /* one entry per header column: app_load_csv refuses a header above BT_MAX_COLUMNS */
     GtkWidget *sch_combo[BT_MAX_COLUMNS], *sch_check[BT_MAX_COLUMNS], *sch_row[BT_MAX_COLUMNS];
     size_t sch_count;
+    size_t checks[3]; /* valid, with issues, unknown */
+    GtkWidget *sch_ring, *sch_total, *sch_unknown, *sch_next;
     GtkWidget *val_verdict, *val_icon, *val_title, *val_text, *val_list, *val_count;
     /* convert page */
     GtkWidget *conv_entry, *conv_banner, *conv_chart, *conv_open_btn, *conv_summary;
     GtkWidget *conv_m_csv, *conv_m_csv_sub, *conv_m_bin, *conv_m_bin_sub, *conv_m_diff,
               *conv_m_diff_sub, *conv_m_shape;
     GtkWidget *step_box[STEP_COUNT], *step_sub[STEP_COUNT], *step_link[STEP_COUNT - 1];
+    GtkWidget *conv_layers;
     size_t conv_csv_size, conv_bin_size;
     BtFileLayout conv_layout;
     gboolean conv_done;
@@ -83,9 +88,12 @@ typedef struct {
     /* reader page */
     GtkWidget *rd_stack, *rd_name, *rd_path, *rd_format, *rd_size, *rd_rows, *rd_cols, *rd_bar,
               *rd_legend, *rd_schema, *rd_banner, *rd_preview, *rd_note;
+    GtkWidget *rd_layers, *rd_total, *rd_schema_title;
+    size_t regions[3]; /* schema, header, records (ring colors) */
     /* hex page */
     GtkWidget *hex_stack, *hex_split, *insp_panel, *hex_view, *hex_name, *hex_note, *hex_bar,
               *hex_legend, *hex_spin, *hex_of, *hex_rec_title, *hex_fields, *hex_byte_info;
+    GtkWidget *hex_bits[8];
     size_t hex_sel;            /* selected byte offset, SIZE_MAX = none */
 
     /* buttons the automated walkthrough (tour.c) presses */
@@ -125,6 +133,12 @@ void ui_rounded_rect(cairo_t *cr, double x, double y, double w, double h, double
 GtkWidget *ui_layout_bar_new(const BtFileLayout *layout);
 void ui_layout_legend_set(GtkWidget *box, const BtFileLayout *layout);
 GtkWidget *ui_table_view(void);
+GtkWidget *ui_key(const char *title, const char *swatch, GtkWidget **value);
+GtkWidget *ui_column(const char *name, size_t index, gboolean integer);
+
+/* visuals.c — drawings backed by App data */
+GtkWidget *ui_layers(const BtFileLayout *layout);
+GtkWidget *ui_ring(size_t parts[3], GtkWidget **center);
 GtkListStore *ui_table_store(GtkWidget *view, size_t ncols, char **titles);
 void ui_table_add_row(GtkListStore *store, size_t number, size_t ncols, char **values);
 void ui_table_attach(GtkWidget *view, GtkListStore *store);

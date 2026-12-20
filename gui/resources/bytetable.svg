@@ -1,16 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <!-- ByteTable mark: a lime-to-mint tile holding a tiny BTBL file.
-       Three ink rows = header, schema, records; the last row ends in one
-       outlined byte, the byte you are inspecting. -->
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#D6FF70"/>
-      <stop offset="1" stop-color="#85E6C0"/>
-    </linearGradient>
-  </defs>
-  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#g)"/>
-  <rect x="14" y="16" width="36" height="8" rx="4" fill="#0D1018"/>
-  <rect x="14" y="28" width="24" height="8" rx="4" fill="#0D1018"/>
-  <rect x="14" y="40" width="14" height="8" rx="4" fill="#0D1018"/>
-  <rect x="33" y="40" width="8" height="8" rx="2.5" fill="none" stroke="#0D1018" stroke-width="2.4"/>
+  <path fill="#BBABFF" d="M5 43Q1 40 5 37L29 25Q32 23 35 25L59 37Q63 40 59 43L35 56Q32 58 29 56Z"/>
+  <path fill="#0A0C18" stroke="#0A0C18" stroke-width="5" d="M4 31L32 17L60 31L32 46Z"/>
+  <path fill="#82F1DC" d="M5 34Q1 31 5 28L29 16Q32 14 35 16L59 28Q63 31 59 34L35 47Q32 49 29 47Z"/>
+  <path fill="#0A0C18" stroke="#0A0C18" stroke-width="5" d="M4 21L32 7L60 21L32 36Z"/>
+  <path fill="white" d="M5 23Q1 20 5 17L29 5Q32 3 35 5L59 17Q63 20 59 23L35 36Q32 38 29 36Z"/>
 </svg>

@@ -6,6 +6,17 @@ ByteTable converts a CSV file into a schema-described binary table (`.btbl`),
 validates every field against the schema, and reads the binary table back without the
 original CSV. One C17 engine (`src/`) is shared by a command-line tool and a GTK 3 desktop GUI.
 
+[Import](docs/screenshots/2-import.png) · [Schema](docs/screenshots/8-schema-valid.png) ·
+[Convert](docs/screenshots/4-convert.png) · [Reader](docs/screenshots/5-binary-reader.png) ·
+[Hex inspector](docs/screenshots/6-hex-inspector.png)
+
+![Convert compares the CSV and BTBL sizes, shows the three file regions, and confirms that all 12 records were read back](docs/screenshots/4-convert.png)
+
+The [student demo](demo/students.csv) grows from 672 to 717 bytes. The chart shows where
+the bytes go. A 12-byte header and a 56-byte schema precede 649 bytes of records.
+For the [10,000-row sales demo](docs/screenshots/7-demo-sales-convert.png), the binary
+table takes **125,454 fewer bytes** than the CSV.
+
 Verification status is recorded in [docs/PROGRESS.md](docs/PROGRESS.md) and [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
 
 ## Prerequisites
@@ -39,34 +50,43 @@ Without `--schema`, `convert` and `validate` use the suggested schema.
 Exit codes: `0` ok, `1` data error (CSV / validation / corrupted file), `2` usage, `3` I/O error.
 
 ## GUI
-Dark desktop app (GTK 3) on the same engine as the CLI. The title bar holds the wordmark, the five
-pages in one pill (**Import**, **Schema**, **Convert**, **Reader**, **Hex**) and the demo/open
-buttons. Each page is a grid of tiles: obsidian and graphite surfaces, an electric-lime accent, and
-fixed colours for the three parts of a .btbl file (header lavender, schema peach, records mint).
-Every number on screen comes from the engine or from the real files on disk.
+Run `make run-gui`, open **Demo** in the title bar and choose the student CSV.
+Use the top navigation or `Ctrl+1` through `Ctrl+5` to switch pages.
 
-| Import | Schema & validation | Convert |
-|---|---|---|
-| ![Import](docs/screenshots/2-import.png) | ![Schema](docs/screenshots/3-schema-validation.png) | ![Convert](docs/screenshots/4-convert.png) |
-
-| Binary reader | Hex inspector |
+| 1 · Import | 2 · Schema |
 |---|---|
-| ![Reader](docs/screenshots/5-binary-reader.png) | ![Hex](docs/screenshots/6-hex-inspector.png) |
+| ![Import preview with 12 student records and seven columns](docs/screenshots/2-import.png) | ![Schema after all seven columns pass validation](docs/screenshots/8-schema-valid.png) |
+| Preview the rows and see which columns ByteTable interprets as integers or strings. | Adjust the suggested types and press `F5` to validate. Select a problem to jump to its column. |
 
-Larger demo dataset (10,000 rows): here the binary file is smaller than the CSV.
+**3 · [Convert](docs/screenshots/4-convert.png)** saves the file and reads it back.
+Press `Ctrl+Enter` to convert, then select **Open in reader**. The same colors follow
+the data across all three binary views. Apricot marks the header, mint the schema
+and violet the records.
 
-![Sales demo convert](docs/screenshots/7-demo-sales-convert.png)
+| 4 · Binary reader | 5 · Hex inspector |
+|---|---|
+| ![Reader showing the stored schema and decoded student records](docs/screenshots/5-binary-reader.png) | ![Hex and ASCII views highlighting the second letter of Mona in record 2](docs/screenshots/6-hex-inspector.png) |
+| Check the file layout and decoded rows using only the saved BTBL file. | Select a byte in either view to see its bits, value and field. At offset `0x007d`, the byte `0x6f` encodes the **o** in Mona. |
 
-| Valid schema | Invalid demo (7 errors) | Corrupted .btbl |
-|---|---|---|
-| ![Valid](docs/screenshots/8-schema-valid.png) | ![Invalid](docs/screenshots/9-demo-invalid-7-errors.png) | ![Corrupted](docs/screenshots/10-corrupted-file.png) |
+<details>
+<summary>Explore validation errors and damaged files</summary>
 
-- Open files with the buttons, `Ctrl+O` (CSV) / `Ctrl+Shift+O` (.btbl), drag and drop, or
-  `./build/bytetable-gui file.csv`. `Ctrl+1..5` switch pages, `F5` validates, `Ctrl+Enter` converts.
-- Hex inspector: click any byte to see which header / schema / record field it encodes.
-- Look and feel: `gui/resources/theme.css` holds every color as a named token (`@bt_accent`,
-  `@region_header`, ...); change a token and all screens follow. Icons and logo are SVGs in
-  `gui/resources/`, compiled into the program (`glib-compile-resources`, see Makefile).
+| Schema mismatch | Invalid student data |
+|---|---|
+| ![Schema highlighting a column with the wrong type](docs/screenshots/3-schema-validation.png) | ![Seven validation problems in the invalid demo](docs/screenshots/9-demo-invalid-7-errors.png) |
+
+| Corrupted BTBL in Reader | Raw bytes in Hex |
+|---|---|
+| ![Reader reporting a damaged BTBL file](docs/screenshots/10-corrupted-file.png) | ![Hex preview of a CSV opened as a binary file with record decoding disabled](docs/screenshots/11-hex-raw.png) |
+
+</details>
+
+Open a CSV with `Ctrl+O`, a binary file with `Ctrl+Shift+O`, or drop a file onto the
+window. You can also pass a path at launch with `./build/bytetable-gui file.csv`.
+
+The [GTK walkthrough](docs/GUI_WALKTHROUGH.md) explains the callbacks and drawing code.
+The Makefile embeds the [theme](gui/resources/theme.css), logo, icons and gradient
+artwork with `glib-compile-resources`.
 
 Automated GUI smoke test (presses the real buttons, saves a PNG per step, then exits):
 ```bash
@@ -96,7 +116,7 @@ the whole workflow are in [demo/README.md](demo/README.md).
 ```
 src/     engine: bt_error, io_util (POSIX I/O), schema, csv, table, validate, btbl_writer, btbl_reader
 cli/     command-line tool
-gui/     GTK 3 app: main.c (shell + theme), page_csv.c, page_binary.c, demo.c, tour.c
+gui/     GTK 3 app: main.c, ui.c, visuals.c, page_csv.c, page_binary.c, demo.c, tour.c
 tests/   CHECK()-based unit tests, integration.sh, gui_tour.sh, fixtures/ (byte-exact CSV files)
 demo/    demo datasets for the presentation (see demo/README.md)
 docs/    design, progress, tests, decisions

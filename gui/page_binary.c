@@ -49,12 +49,25 @@ static void refresh_reader(App *app)
     gtk_label_set_text(GTK_LABEL(app->rd_path), disp);
     g_free(disp);
     char *size = ui_size_text(app->bin_len);
-    snprintf(buf, sizeof buf, "%s (%zu bytes)", size, app->bin_len);
+    if (app->bin_len < 1000)
+        g_strlcpy(buf, size, sizeof buf);
+    else
+        snprintf(buf, sizeof buf, "%s (%zu bytes)", size, app->bin_len);
     g_free(size);
     gtk_label_set_text(GTK_LABEL(app->rd_size), buf);
     ui_clear_container(app->rd_schema);
     ui_layout_legend_set(app->rd_legend, &app->layout);
+    app->regions[0] = app->layout.schema_size;
+    app->regions[1] = app->layout.header_size;
+    app->regions[2] = app->layout.records_size;
+    char *total = app->bin_ok ? ui_size_text(app->bin_len) : g_strdup("—");
+    gtk_label_set_text(GTK_LABEL(app->rd_total), total);
+    g_free(total);
     gtk_widget_queue_draw(app->rd_bar);
+    gtk_widget_queue_draw(app->rd_layers);
+    gtk_widget_set_visible(app->rd_layers, app->bin_ok);
+    gtk_widget_set_visible(app->rd_preview, app->bin_ok);
+    gtk_label_set_text(GTK_LABEL(app->rd_schema_title), app->bin_ok ? "Stored schema" : "Raw bytes");
 
     if (!app->bin_ok) {
         gtk_label_set_text(GTK_LABEL(app->rd_format), "Not BTBL");
@@ -66,7 +79,27 @@ static void refresh_reader(App *app)
         g_free(msg);
         gtk_widget_show(app->rd_banner);
         ui_table_attach(app->rd_preview, ui_table_store(app->rd_preview, 0, NULL));
-        gtk_label_set_text(GTK_LABEL(app->rd_note), "");
+        gtk_label_set_text(GTK_LABEL(app->rd_note), "Unavailable");
+        /* A damaged table has no trusted regions. Only preview the actual
+         * input bytes and keep the full hex inspector accessible. */
+        GtkWidget *why = ui_label("Cannot decode the table", "raw-title", 0);
+        gtk_box_pack_start(GTK_BOX(app->rd_schema), why, FALSE, FALSE, 0);
+        GtkWidget *hint = ui_label("The layout and column types are unavailable. Inspect the file as raw bytes.", "tile-text", 0);
+        gtk_label_set_line_wrap(GTK_LABEL(hint), TRUE);
+        gtk_box_pack_start(GTK_BOX(app->rd_schema), hint, FALSE, FALSE, 0);
+        if (app->bin_len) {
+            GString *sample = g_string_new(NULL);
+            for (size_t i = 0; i < MIN(app->bin_len, 32); i++) {
+                if (i)
+                    g_string_append_c(sample, i % 8 ? ' ' : '\n');
+                g_string_append_printf(sample, "%02x", app->bin_bytes[i]);
+            }
+            GtkWidget *bytes = ui_label(sample->str, "raw-sample", 0);
+            ui_add_class(bytes, "mono");
+            gtk_box_pack_start(GTK_BOX(app->rd_schema), bytes, FALSE, FALSE, 6);
+            g_string_free(sample, TRUE);
+        }
+        gtk_widget_show_all(app->rd_schema);
         return;
     }
     gtk_widget_hide(app->rd_banner);
@@ -84,20 +117,7 @@ static void refresh_reader(App *app)
     /* schema list, exactly as stored in the file */
     char *titles[BT_MAX_COLUMNS]; /* btbl_decode refuses column_count > BT_MAX_COLUMNS */
     for (size_t c = 0; c < s->column_count; c++) {
-        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-        snprintf(buf, sizeof buf, "%zu", c + 1);
-        GtkWidget *pos = ui_label(buf, "col-pos", 1);
-        ui_add_class(pos, "mono");
-        gtk_widget_set_size_request(pos, 18, -1);
-        gtk_box_pack_start(GTK_BOX(row), pos, FALSE, FALSE, 0);
-        char *name = g_utf8_make_valid(s->columns[c].name, -1);
-        GtkWidget *nl = ui_label(name, "kv-inline", 0);
-        gtk_label_set_ellipsize(GTK_LABEL(nl), PANGO_ELLIPSIZE_END);
-        gtk_box_pack_start(GTK_BOX(row), nl, TRUE, TRUE, 0);
-        g_free(name);
-        GtkWidget *tag = ui_label(bt_type_name(s->columns[c].type), "tag", 0.5);
-        ui_add_class(tag, s->columns[c].type == BT_TYPE_INT32 ? "tag-int" : "tag-str");
-        gtk_box_pack_end(GTK_BOX(row), tag, FALSE, FALSE, 0);
+        GtkWidget *row = ui_column(s->columns[c].name, c, s->columns[c].type == BT_TYPE_INT32);
         gtk_box_pack_start(GTK_BOX(app->rd_schema), row, FALSE, FALSE, 0);
         titles[c] = (char *)s->columns[c].name;
     }
@@ -127,7 +147,7 @@ static void refresh_reader(App *app)
     if (shown < t->row_count)
         snprintf(buf, sizeof buf, "First %zu of %zu records", shown, t->row_count);
     else
-        snprintf(buf, sizeof buf, "All %zu records, decoded from the binary file", t->row_count);
+        snprintf(buf, sizeof buf, "All %zu record%s", t->row_count, PLURAL(t->row_count));
     gtk_label_set_text(GTK_LABEL(app->rd_note), buf);
 }
 
@@ -193,13 +213,19 @@ static void on_open_any(GtkWidget *b, gpointer data)
     }
 }
 
+static void on_inspect(GtkWidget *button, gpointer data)
+{
+    (void)button;
+    app_show_page(data, PAGE_HEX);
+}
+
 GtkWidget *page_reader_new(App *app)
 {
     GtkWidget *open = ui_button("bt-open-symbolic", "Open .btbl…", "primary", "Open a binary table (Ctrl+Shift+O)");
     g_signal_connect(open, "clicked", G_CALLBACK(on_open_binary), app);
     GtkWidget *body;
     GtkWidget *page = ui_page("Binary reader",
-                              "Decode a .btbl file using only the schema stored inside it. The original CSV is not needed.",
+                              "Decode records using the schema stored inside the file.",
                               open, &body);
     app->rd_stack = gtk_stack_new();
     gtk_box_pack_start(GTK_BOX(body), app->rd_stack, TRUE, TRUE, 0);
@@ -208,16 +234,13 @@ GtkWidget *page_reader_new(App *app)
     g_signal_connect(open2, "clicked", G_CALLBACK(on_open_binary), app);
     gtk_stack_add_named(GTK_STACK(app->rd_stack),
                         ui_empty_state("bt-reader-symbolic", "No binary table open",
-                                       "Open a .btbl file, or convert a CSV and choose Open in Binary reader.", open2),
+                                       "Open a .btbl file, or convert a CSV and choose Open in reader.", open2),
                         "empty");
 
-    GtkWidget *content = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
-
-    /* left: what the file says about itself, as a column of tiles */
-    GtkWidget *left = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
-    gtk_widget_set_size_request(left, 300, -1);
-    GtkWidget *lbody = ui_tile("hero-lavender", 6);
-    gtk_box_pack_start(GTK_BOX(left), lbody, FALSE, FALSE, 0);
+    GtkWidget *content = ui_bento();
+    GtkWidget *lbody = ui_tile("hero-mint", 4);
+    gtk_widget_set_hexpand(lbody, TRUE);
+    gtk_grid_attach(GTK_GRID(content), lbody, 0, 0, 5, 1);
     gtk_box_pack_start(GTK_BOX(lbody), ui_label("Binary table", "hero-key", 0), FALSE, FALSE, 0);
     app->rd_name = ui_label("", "hero-name", 0);
     gtk_label_set_ellipsize(GTK_LABEL(app->rd_name), PANGO_ELLIPSIZE_END);
@@ -229,7 +252,7 @@ GtkWidget *page_reader_new(App *app)
     gtk_box_pack_start(GTK_BOX(lbody), app->rd_path, FALSE, FALSE, 0);
 
     GtkWidget *grid = gtk_grid_new();
-    gtk_grid_set_row_spacing(GTK_GRID(grid), 7);
+    gtk_grid_set_row_spacing(GTK_GRID(grid), 5);
     gtk_grid_set_column_spacing(GTK_GRID(grid), 16);
     kv_row(grid, 0, "Format", &app->rd_format);
     kv_row(grid, 1, "Size", &app->rd_size);
@@ -238,28 +261,35 @@ GtkWidget *page_reader_new(App *app)
     gtk_widget_set_margin_top(grid, 8);
     gtk_box_pack_start(GTK_BOX(lbody), grid, FALSE, FALSE, 0);
 
-    GtkWidget *anat = ui_tile(NULL, 10);
+    GtkWidget *anat = ui_tile("profile", 10);
     gtk_box_pack_start(GTK_BOX(anat), ui_label("File anatomy", "tile-title", 0), FALSE, FALSE, 0);
-    app->rd_bar = ui_layout_bar_new(&app->layout);
-    gtk_widget_set_size_request(app->rd_bar, -1, 12);
-    gtk_box_pack_start(GTK_BOX(anat), app->rd_bar, FALSE, FALSE, 0);
-    app->rd_legend = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    app->rd_bar = ui_ring(app->regions, &app->rd_total);
+    ui_add_class(app->rd_total, "ring-size");
+    gtk_box_pack_start(GTK_BOX(anat), app->rd_bar, TRUE, TRUE, 0);
+    app->rd_legend = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
     gtk_box_pack_start(GTK_BOX(anat), app->rd_legend, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(left), anat, FALSE, FALSE, 0);
+    gtk_grid_attach(GTK_GRID(content), anat, 5, 0, 3, 1);
 
-    GtkWidget *sch = ui_tile(NULL, 10);
-    gtk_box_pack_start(GTK_BOX(left), sch, TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(sch), ui_label("Schema", "tile-title", 0), FALSE, FALSE, 0);
+    GtkWidget *sch = ui_tile("profile", 14);
+    gtk_grid_attach(GTK_GRID(content), sch, 8, 0, 4, 2);
+    gtk_box_pack_start(GTK_BOX(sch), ui_label("Binary layout", "tile-title", 0), FALSE, FALSE, 0);
+    app->rd_layers = ui_layers(&app->layout);
+    gtk_box_pack_start(GTK_BOX(sch), app->rd_layers, FALSE, FALSE, 0);
+    app->rd_schema_title = ui_label("Stored schema", "section-title", 0);
+    gtk_box_pack_start(GTK_BOX(sch), app->rd_schema_title, FALSE, FALSE, 0);
     GtkWidget *ss = gtk_scrolled_window_new(NULL, NULL);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(ss), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     app->rd_schema = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_container_add(GTK_CONTAINER(ss), app->rd_schema);
     gtk_box_pack_start(GTK_BOX(sch), ss, TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(content), left, FALSE, FALSE, 0);
+    GtkWidget *inspect = ui_button("bt-hex-symbolic", "Inspect bytes", "primary", "Open the hex inspector (Ctrl+5)");
+    g_signal_connect(inspect, "clicked", G_CALLBACK(on_inspect), app);
+    gtk_box_pack_end(GTK_BOX(sch), inspect, FALSE, FALSE, 0);
 
-    /* right: the decoded records */
+    /* Decoded records below the file details. */
     GtkWidget *extra, *rbody;
     GtkWidget *right = ui_panel("Decoded records", &extra, &rbody, FALSE);
+    ui_add_class(right, "table-panel");
     gtk_box_set_spacing(GTK_BOX(rbody), 0);
     app->rd_note = ui_label("", "panel-meta", 1);
     gtk_box_pack_end(GTK_BOX(extra), app->rd_note, FALSE, FALSE, 0);
@@ -276,7 +306,8 @@ GtkWidget *page_reader_new(App *app)
     app->rd_preview = ui_table_view();
     gtk_container_add(GTK_CONTAINER(scroll), app->rd_preview);
     gtk_box_pack_start(GTK_BOX(rbody), scroll, TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(content), right, TRUE, TRUE, 0);
+    gtk_widget_set_vexpand(right, TRUE);
+    gtk_grid_attach(GTK_GRID(content), right, 0, 1, 8, 1);
 
     gtk_stack_add_named(GTK_STACK(app->rd_stack), content, "content");
     return page;
@@ -736,7 +767,14 @@ static void describe_region(const App *app, size_t off, char *out, size_t n)
 
 static void refresh_byte_info(App *app)
 {
-    if (app->bin_bytes == NULL || app->hex_sel >= shown_bytes(app)) {
+    /* Display the actual bits, most significant first. No extra decoding. */
+    gboolean selected = app->bin_bytes != NULL && app->hex_sel < shown_bytes(app);
+    for (int i = 0; i < 8; i++) {
+        gboolean one = selected && (app->bin_bytes[app->hex_sel] & (1u << (7 - i)));
+        gtk_label_set_text(GTK_LABEL(app->hex_bits[i]), !selected ? "·" : one ? "1" : "0");
+        ui_set_class(app->hex_bits[i], "bit-on", one);
+    }
+    if (!selected) {
         gtk_label_set_text(GTK_LABEL(app->hex_byte_info), "Click any byte in the dump to see what it encodes.");
         return;
     }
@@ -811,9 +849,10 @@ static gboolean apply_hex_orientation(gpointer data)
 
 static void on_hex_size(GtkWidget *w, GdkRectangle *alloc, gpointer data)
 {
-    (void)w;
     App *app = data;
     GtkOrientation now = gtk_orientable_get_orientation(GTK_ORIENTABLE(app->hex_split));
+    ui_set_class(w, "compact", alloc->width < 1060);
+    ui_set_class(w, "wide", alloc->width >= 1210);
     gboolean narrow = alloc->width < 960;
     if ((narrow && now == GTK_ORIENTATION_HORIZONTAL) || (!narrow && now == GTK_ORIENTATION_VERTICAL))
         g_idle_add(apply_hex_orientation, app); /* never change layout inside size-allocate */
@@ -834,13 +873,13 @@ static GtkWidget *legend_item(const char *swatch, const char *text)
 /* Column ruler above the dump, built with the same spacing as each line. */
 static GtkWidget *hex_ruler(GtkAdjustment *hadj)
 {
-    GString *s = g_string_new("offset    ");
+    GString *s = g_string_new("OFFSET    ");
     for (int i = 0; i < 16; i++) {
         g_string_append_printf(s, "%02x ", i);
         if (i == 7)
             g_string_append_c(s, ' ');
     }
-    g_string_append(s, "  ascii");
+    g_string_append(s, "  ASCII");
     /* Its own scroller without a scrollbar, moved by the same horizontal
      * adjustment as the dump: the ruler stays aligned and never forces a
      * minimum window width. */
@@ -861,7 +900,7 @@ GtkWidget *page_hex_new(App *app)
     g_signal_connect(open, "clicked", G_CALLBACK(on_open_any), app);
     GtkWidget *body;
     GtkWidget *page = ui_page("Hex inspector",
-                              "Every byte of the file on disk. Click a byte to see which field of the format it belongs to.",
+                              "Select a byte in the hex or ASCII view to see its bits, value and field.",
                               open, &body);
     app->hex_stack = gtk_stack_new();
     gtk_box_pack_start(GTK_BOX(body), app->hex_stack, TRUE, TRUE, 0);
@@ -874,8 +913,8 @@ GtkWidget *page_hex_new(App *app)
                                        "Other files can be opened too, without layout colors.", open2),
                         "empty");
 
-    GtkWidget *hex_content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
-    app->hex_split = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
+    GtkWidget *hex_content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
+    app->hex_split = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 14);
     g_signal_connect(app->hex_split, "size-allocate", G_CALLBACK(on_hex_size), app);
 
     /* ---- top: binary anatomy of the whole file ---- */
@@ -898,7 +937,7 @@ GtkWidget *page_hex_new(App *app)
     gtk_flow_box_set_min_children_per_line(GTK_FLOW_BOX(app->hex_legend), 3);
     gtk_widget_set_halign(app->hex_legend, GTK_ALIGN_START); /* keep the items together */
     app->hex_bar = ui_layout_bar_new(&app->layout);
-    gtk_widget_set_size_request(app->hex_bar, -1, 16);
+    gtk_widget_set_size_request(app->hex_bar, -1, 10);
     gtk_box_pack_start(GTK_BOX(strip), app->hex_bar, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(strip), app->hex_legend, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hex_content), strip, FALSE, FALSE, 0);
@@ -915,7 +954,7 @@ GtkWidget *page_hex_new(App *app)
     gtk_text_view_set_left_margin(GTK_TEXT_VIEW(app->hex_view), 14);
     gtk_text_view_set_top_margin(GTK_TEXT_VIEW(app->hex_view), 8);
     gtk_text_view_set_bottom_margin(GTK_TEXT_VIEW(app->hex_view), 8);
-    gtk_text_view_set_pixels_below_lines(GTK_TEXT_VIEW(app->hex_view), 3);
+    gtk_text_view_set_pixels_below_lines(GTK_TEXT_VIEW(app->hex_view), 7);
     ui_add_class(app->hex_view, "hexview");
     gtk_widget_set_tooltip_text(app->hex_view, "Click a byte to select it");
     g_signal_connect(app->hex_view, "button-release-event", G_CALLBACK(on_hex_click), app);
@@ -934,7 +973,7 @@ GtkWidget *page_hex_new(App *app)
     gtk_widget_set_size_request(app->insp_panel, 320, -1);
     GtkWidget *ihead = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     ui_add_class(ihead, "panel-head");
-    GtkWidget *it = ui_label("Record inspector", "panel-title", 0);
+    GtkWidget *it = ui_label("Record", "panel-title", 0);
     gtk_widget_set_valign(it, GTK_ALIGN_CENTER);
     gtk_box_pack_start(GTK_BOX(ihead), it, FALSE, FALSE, 0);
     app->hex_of = ui_label("of 0", "panel-meta", 0);
@@ -967,15 +1006,27 @@ GtkWidget *page_hex_new(App *app)
     gtk_container_add(GTK_CONTAINER(fs), app->hex_fields);
     gtk_box_pack_start(GTK_BOX(app->insp_panel), fs, TRUE, TRUE, 0);
 
-    GtkWidget *info = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    GtkWidget *info = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 20);
     ui_add_class(info, "byte-info");
-    gtk_box_pack_start(GTK_BOX(info), ui_label("Selected byte", "section-title", 0), FALSE, FALSE, 0);
+    GtkWidget *details = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    gtk_box_pack_start(GTK_BOX(info), details, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(details), ui_label("Selected byte", "section-title", 0), FALSE, FALSE, 0);
+    GtkWidget *bits = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    for (int i = 0; i < 8; i++) {
+        app->hex_bits[i] = ui_label("·", "bit", 0.5);
+        if (i == 4)
+            gtk_widget_set_margin_start(app->hex_bits[i], 5);
+        gtk_box_pack_start(GTK_BOX(bits), app->hex_bits[i], FALSE, FALSE, 0);
+    }
+    gtk_widget_set_tooltip_text(bits, "Binary value, bit 7 to bit 0");
+    gtk_box_pack_start(GTK_BOX(details), bits, FALSE, FALSE, 0);
     app->hex_byte_info = ui_label("", "mono", 0);
     gtk_label_set_line_wrap(GTK_LABEL(app->hex_byte_info), TRUE);
-    gtk_label_set_max_width_chars(GTK_LABEL(app->hex_byte_info), 44);
+    gtk_label_set_max_width_chars(GTK_LABEL(app->hex_byte_info), 72);
     gtk_label_set_selectable(GTK_LABEL(app->hex_byte_info), TRUE);
-    gtk_box_pack_start(GTK_BOX(info), app->hex_byte_info, FALSE, FALSE, 0);
-    gtk_box_pack_end(GTK_BOX(app->insp_panel), info, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(info), app->hex_byte_info, TRUE, TRUE, 0);
+    gtk_box_pack_end(GTK_BOX(dump), info, FALSE, FALSE, 0);
+    gtk_label_set_line_wrap_mode(GTK_LABEL(app->hex_byte_info), PANGO_WRAP_WORD_CHAR);
     gtk_box_pack_start(GTK_BOX(app->hex_split), app->insp_panel, FALSE, FALSE, 0);
 
     gtk_box_pack_start(GTK_BOX(hex_content), app->hex_split, TRUE, TRUE, 0);

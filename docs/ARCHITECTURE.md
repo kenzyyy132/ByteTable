@@ -36,7 +36,7 @@ src/
   btbl_reader.c     bounds-checked ByteReader: btbl_decode(), btbl_load(), bt_hex_line()
   bt_version.h/.c   version string
 cli/main.c          bytetable convert|validate|suggest|read|info|hex
-gui/                GTK 3 app: main.c (shell), ui.c (widgets), page_csv.c, page_binary.c,
+gui/                GTK 3 app: main.c (shell), ui.c (widgets), visuals.c (charts), page_csv.c, page_binary.c,
                     demo.c (demo menu), tour.c (automated walkthrough), resources/ (theme, icons)
 tests/              test_*.c with a tiny CHECK() macro, integration.sh, gui_tour.sh, fixtures/*.csv
 demo/               demo datasets for the presentation (see demo/README.md)
