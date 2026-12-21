@@ -526,3 +526,25 @@ label.status-seg.bad { color: @bt_err; }
 .bytetable button.demo-item:hover { background-color: @bt_raised; }
 .demo-title { font-weight: 600; color: @bt_text; }
 .demo-desc { font-size: 12px; color: @bt_text2; }
+
+/* Conversion walkthrough */
+.lesson-key { color: @bt_mint; font-weight: 600; font-size: 13px; }
+.lesson-title { font-size: 26px; font-weight: 600; }
+.lesson-value { font-size: 18px; font-weight: 600; }
+.lesson-peach { background-image: linear-gradient(110deg,#ffad98,#ffd6a8); }
+.lesson-violet { background-image: linear-gradient(110deg,#d0bafa,#a798ff); }
+.lesson-peach label, .lesson-violet label { color: @bt_ink; }
+.raw-code { background-color: @bt_deep; color: @bt_accent; padding: 13px; border-radius: 12px; font-family: monospace; font-size: 16px; }
+.issue { color: @bt_err; }
+.save-step { background-color: alpha(@bt_lavender,0.09); padding: 9px; border-radius: 10px; }
+.bytetable button.lesson-step { background-color: transparent; padding: 8px 14px; border-radius: 12px; }
+.bytetable button.lesson-step:hover { background-color: @bt_raised; }
+.bytetable button.lesson-step.current { background-image: linear-gradient(110deg,@bt_mint,@bt_accent); }
+.bytetable button.lesson-step.current label { color: @bt_ink; font-weight: 600; }
+.bytetable button.byte-cell, .bytetable button.prefix-cell { border-radius: 12px; padding: 9px 14px; background-color: @bt_raised; }
+.bytetable button.byte-cell label, .bytetable button.prefix-cell label { font-family: monospace; font-size: 19px; color: @bt_lavender; }
+.bytetable button.prefix-cell label { color: @bt_peach; }
+.bytetable button.byte-cell:hover, .bytetable button.prefix-cell:hover { border-color: @bt_accent; }
+.bytetable button.byte-cell.picked { background-color: @bt_accent; }
+.bytetable button.byte-cell.picked label { color: @bt_ink; font-weight: 700; }
+.bytetable button.lesson-step, .bytetable button.byte-cell { border-color: alpha(@bt_lavender,.18); }

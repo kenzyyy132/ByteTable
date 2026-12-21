@@ -10,6 +10,9 @@
 
 void csv_state_free(App *app)
 {
+    free(app->studio.source);
+    free(app->studio.saved);
+    app->studio.source = app->studio.saved = NULL;
     csv_free(&app->csv);
     bt_table_free(&app->table);
     g_free(app->csv_path);
@@ -546,10 +549,26 @@ static gboolean app_validate(App *app)
     return rc == 0;
 }
 
+static void on_explain(GtkWidget *button, gpointer data)
+{
+    (void)button;
+    App *app = data;
+    if (!app->csv_loaded) {
+        app_show_page(app, PAGE_IMPORT);
+        app_status(app, MSG_INFO, "Choose a CSV to start the walkthrough.");
+        return;
+    }
+    if (!app->table_ready)
+        app_validate(app);
+    studio_start(app);
+}
+
 static void on_validate(GtkWidget *b, gpointer data)
 {
     (void)b;
-    app_validate(data);
+    App *app = data;
+    if (!app_validate(app) && app->conv_done)
+        clear_convert_result(app);
 }
 
 static void on_schema_changed(GtkComboBox *combo, gpointer data)
@@ -939,6 +958,7 @@ static void clear_convert_result(App *app)
     app->conv_layout = (BtFileLayout){0};
     g_free(app->conv_out_path);
     app->conv_out_path = NULL;
+    studio_reset(app);
     ui_set_size(app->conv_m_csv, app->conv_m_csv_sub, app->csv_size);
     if (app->csv_size < 1000)
         gtk_label_set_text(GTK_LABEL(app->conv_m_csv_sub), "Original file");
@@ -973,6 +993,17 @@ static void reset_convert(App *app)
                   "Validation runs automatically before anything is written.");
 }
 
+static void destination_changed(GtkEntry *entry, gpointer data)
+{
+    (void)entry;
+    App *app = data;
+    if (app->conv_done) {
+        clear_convert_result(app);
+        ui_notice_set(app->conv_banner, MSG_INFO, "Destination changed. Convert to save here.");
+        app_refresh_meta(app);
+    }
+}
+
 static void on_browse_output(GtkWidget *b, gpointer data)
 {
     (void)b;
@@ -989,7 +1020,7 @@ static void on_browse_output(GtkWidget *b, gpointer data)
     }
 }
 
-static void show_convert_result(App *app, size_t written, gboolean same_shape);
+static void show_convert_result(App *app, size_t written);
 
 static void on_convert(GtkWidget *b, gpointer data)
 {
@@ -1043,16 +1074,26 @@ static void on_convert(GtkWidget *b, gpointer data)
     size_t disk_size;
     BtTable check;
     BtFileLayout layout;
-    if (bt_file_size(out, &disk_size, &err) < 0 || btbl_load(out, &check, &layout, &err) < 0) {
+    uint8_t *bytes = NULL;
+    if (bt_read_file(out, BT_MAX_FILE_SIZE, &bytes, &disk_size, &err) < 0 ||
+        btbl_decode(bytes, disk_size, &check, &layout, &err) < 0) {
+        free(bytes);
         snprintf(msg, sizeof msg, "File written, but reading it back failed: %s", err.message);
         ui_notice_set(app->conv_banner, MSG_ERROR, msg);
         app_status(app, MSG_ERROR, "%s", msg);
         g_free(out);
         return;
     }
-    gboolean same_shape = check.row_count == app->table.row_count &&
-                          check.schema.column_count == app->table.schema.column_count;
+    gboolean match = written == disk_size && bt_table_equal(&app->table, &check);
     bt_table_free(&check);
+    if (!match) {
+        free(bytes);
+        g_free(out);
+        ui_notice_set(app->conv_banner, MSG_ERROR, "Saved file differs in size, schema or values. Verification failed.");
+        app_status(app, MSG_ERROR, "Verification failed. Check the saved file.");
+        return;
+    }
+    app->studio.saved = bytes; /* independent of any file opened in Reader */
 
     app->conv_done = TRUE;
     app->conv_csv_size = app->csv_size;
@@ -1064,11 +1105,11 @@ static void on_convert(GtkWidget *b, gpointer data)
      * they keep showing what was there before the rename replaced it. */
     if (app->bin_path != NULL && (g_strcmp0(app->bin_path, out) == 0 || bt_same_file(app->bin_path, out)))
         app_open_binary(app, out);
-    show_convert_result(app, written, same_shape);
+    show_convert_result(app, written);
 }
 
 /* Fill the Convert page from the successful conversion stored in app->conv_*. */
-static void show_convert_result(App *app, size_t written, gboolean same_shape)
+static void show_convert_result(App *app, size_t written)
 {
     char msg[512];
     size_t disk_size = app->conv_bin_size;
@@ -1112,10 +1153,10 @@ static void show_convert_result(App *app, size_t written, gboolean same_shape)
     snprintf(msg, sizeof msg, "Saved %s (%zu bytes) and read it back from disk: %zu record%s × %zu column%s%s.",
              base, written, app->table.row_count, PLURAL(app->table.row_count),
              app->table.schema.column_count, PLURAL(app->table.schema.column_count),
-             same_shape ? "" : " — SHAPE MISMATCH");
+             " · All values verified");
     g_free(base);
-    ui_notice_set(app->conv_banner, same_shape ? MSG_OK : MSG_ERROR, msg);
-    app_status(app, same_shape ? MSG_OK : MSG_ERROR, "Converted %zu record%s → %s", app->table.row_count,
+    ui_notice_set(app->conv_banner, MSG_OK, msg);
+    app_status(app, MSG_OK, "Converted %zu record%s → %s", app->table.row_count,
                PLURAL(app->table.row_count), app->conv_out_path);
     gtk_widget_set_sensitive(app->conv_open_btn, TRUE);
     gtk_widget_queue_draw(app->conv_chart);
@@ -1177,8 +1218,13 @@ GtkWidget *page_convert_new(App *app)
     g_signal_connect(app->conv_open_btn, "clicked", G_CALLBACK(on_open_in_reader), app);
 
     GtkWidget *body;
-    GtkWidget *page = ui_page("Convert to binary", "Validate, encode and read the saved file back from disk.",
-                              app->conv_open_btn, &body);
+    GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    app->studio.explain = ui_button(NULL, "Explain step by step", "primary", "Explore a record and its stored bytes");
+    g_signal_connect(app->studio.explain, "clicked", G_CALLBACK(on_explain), app);
+    gtk_container_add(GTK_CONTAINER(actions), app->studio.explain);
+    gtk_container_add(GTK_CONTAINER(actions), app->conv_open_btn);
+    GtkWidget *page = ui_page("Conversion Studio", "Convert normally or follow one field from text to bytes.",
+                              actions, &body);
     GtkWidget *grid = ui_bento();
     gtk_box_pack_start(GTK_BOX(body), grid, TRUE, TRUE, 0);
 
@@ -1187,6 +1233,7 @@ GtkWidget *page_convert_new(App *app)
     gtk_widget_set_hexpand(dest, TRUE);
     gtk_box_pack_start(GTK_BOX(dest), ui_label("Output file", "hero-name", 0), FALSE, FALSE, 0);
     app->conv_entry = gtk_entry_new();
+    g_signal_connect(app->conv_entry, "changed", G_CALLBACK(destination_changed), app);
     ui_add_class(app->conv_entry, "mono");
     gtk_entry_set_placeholder_text(GTK_ENTRY(app->conv_entry), "/path/to/output.btbl");
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
@@ -1194,7 +1241,7 @@ GtkWidget *page_convert_new(App *app)
     GtkWidget *browse = ui_button("bt-save-symbolic", NULL, "light", "Choose the output file");
     g_signal_connect(browse, "clicked", G_CALLBACK(on_browse_output), app);
     gtk_box_pack_start(GTK_BOX(row), browse, FALSE, FALSE, 0);
-    app->btn_convert = ui_button("bt-convert-symbolic", "Convert", "primary", "Validate, encode and save (Ctrl+Enter)");
+    app->btn_convert = ui_button("bt-convert-symbolic", "Convert normally", "primary", "Validate, encode and save (Ctrl+Enter)");
     g_signal_connect(app->btn_convert, "clicked", G_CALLBACK(on_convert), app);
     gtk_box_pack_start(GTK_BOX(row), app->btn_convert, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(dest), row, FALSE, FALSE, 0);
@@ -1248,7 +1295,7 @@ GtkWidget *page_convert_new(App *app)
     gtk_box_pack_start(GTK_BOX(rail), format, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(rail), build_pipeline(app), TRUE, TRUE, 0);
     gtk_grid_attach(GTK_GRID(grid), rail, 2, 0, 1, 2);
-    return page;
+    return studio_wrap(app, page);
 }
 
 /* ======================= loading a CSV ======================= */
@@ -1265,12 +1312,13 @@ void app_load_csv(App *app, const char *path)
         return;
     }
     int rc = csv_parse((const char *)data, len, &csv, &err);
-    free(data); /* malloc'd by bt_read_file; the parser copied every field */
     if (rc < 0) {
+        free(data);
         app_status(app, MSG_ERROR, "Cannot load CSV: %s", err.message);
         return; /* the previously loaded file stays loaded */
     }
     if (csv.row_count == 0) {
+        free(data);
         csv_free(&csv);
         app_status(app, MSG_ERROR, "Cannot load CSV: the file is empty (no header row).");
         return;
@@ -1279,12 +1327,14 @@ void app_load_csv(App *app, const char *path)
      * csv_parse already refuses a longer row; this guard keeps the arrays safe
      * even if that parser limit changes. */
     if (csv.rows[0].count > BT_MAX_COLUMNS) {
+        free(data);
         csv_free(&csv);
         app_status(app, MSG_ERROR, "Cannot load CSV: more than %d columns.", BT_MAX_COLUMNS);
         return;
     }
 
     csv_state_free(app);
+    app->studio.source = data;
     app->csv = csv; /* struct copy: the app now owns the rows */
     app->csv_loaded = TRUE;
     app->csv_path = g_strdup(path);

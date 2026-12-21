@@ -31,7 +31,19 @@ enum { STEP_SOURCE, STEP_VALIDATE, STEP_ENCODE, STEP_FILE, STEP_COUNT };
 typedef enum { MSG_INFO, MSG_OK, MSG_ERROR } MsgKind;
 typedef enum { VAL_NONE, VAL_OK, VAL_FAIL } ValState;  /* last validation result */
 
+typedef enum { SOURCE, PARSE, CHECK_TYPES, TYPED, ENCODE, LAYOUT, SAVE, VERIFY, LESSONS } Lesson;
+
 typedef struct {
+    Lesson step;
+    gboolean updating;
+    GtkWidget *stack, *body, *scroll, *record, *field, *prev, *next, *restart, *explain, *cells[8];
+    GtkWidget *jump[LESSONS], *bits;
+    size_t offset, length, byte;
+    uint8_t *source, *saved; /* owned CSV and verified read-back snapshots */
+} Studio;
+
+typedef struct {
+    Studio studio;
     GtkWidget *window, *header, *stack;
     GtkAccelGroup *accel;
     GtkWidget *nav[PAGE_COUNT];
@@ -151,6 +163,9 @@ GtkWidget *page_schema_new(App *app);
 GtkWidget *page_convert_new(App *app);
 void app_load_csv(App *app, const char *path);
 void app_open_csv_dialog(App *app);
+GtkWidget *studio_wrap(App *app, GtkWidget *normal);
+void studio_start(App *app);
+void studio_reset(App *app);
 void convert_refresh_steps(App *app);
 gboolean app_apply_schema_text(App *app, const char *text);
 void csv_state_free(App *app);
@@ -158,7 +173,7 @@ void csv_state_free(App *app);
 /* page_binary.c — Binary reader, Hex inspector */
 GtkWidget *page_reader_new(App *app);
 GtkWidget *page_hex_new(App *app);
-void app_open_binary(App *app, const char *path);
+gboolean app_open_binary(App *app, const char *path);
 void app_open_binary_dialog(App *app);
 size_t hex_record_offset(const App *app, size_t record);
 void hex_select_byte(App *app, size_t offset);

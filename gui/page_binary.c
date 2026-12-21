@@ -151,14 +151,14 @@ static void refresh_reader(App *app)
     gtk_label_set_text(GTK_LABEL(app->rd_note), buf);
 }
 
-void app_open_binary(App *app, const char *path)
+gboolean app_open_binary(App *app, const char *path)
 {
     uint8_t *data;
     size_t len;
     BtError err;
     if (bt_read_file(path, BT_MAX_FILE_SIZE, &data, &len, &err) < 0) {
         app_status(app, MSG_ERROR, "Cannot open file: %s", err.message);
-        return;
+        return FALSE;
     }
     bin_state_free(app);
     app->bin_bytes = data; /* the app owns the bytes now */
@@ -181,6 +181,7 @@ void app_open_binary(App *app, const char *path)
                    PLURAL(app->bin.row_count));
     else
         app_status(app, MSG_ERROR, "%s is not a valid BTBL file: %s", path, app->bin_error);
+    return TRUE;
 }
 
 void app_open_binary_dialog(App *app)
@@ -515,7 +516,11 @@ static gboolean scroll_hex_to_record(gpointer data)
     App *app = data;
     GtkTextView *view = GTK_TEXT_VIEW(app->hex_view);
     GtkTextMark *mark = gtk_text_buffer_get_mark(gtk_text_view_get_buffer(view), "insp");
-    if (mark != NULL) {
+    if (app->hex_sel < shown_bytes(app)) {
+        GtkTextIter it;
+        gtk_text_buffer_get_iter_at_line(gtk_text_view_get_buffer(view), &it, app->hex_sel / 16);
+        gtk_text_view_scroll_to_iter(view, &it, 0, TRUE, 0, .25);
+    } else if (mark != NULL) {
         GtkTextIter it;
         int y, h;
         gtk_text_buffer_get_iter_at_mark(gtk_text_view_get_buffer(view), &it, mark);
@@ -829,6 +834,8 @@ static void on_spin_changed(GtkSpinButton *spin, gpointer data)
 {
     (void)spin;
     App *app = data;
+    app->hex_sel = SIZE_MAX;
+    refresh_byte_info(app);
     refresh_inspector(app);
     hex_highlight(app, TRUE);
 }
