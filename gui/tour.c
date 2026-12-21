@@ -161,6 +161,7 @@ static gboolean tour_tick(gpointer data)
     App *app = t->app;
     char *out;
 
+    Studio *s = &app->studio;
     switch (t->step++) {
     case 0:
         app_show_page(app, PAGE_IMPORT);
@@ -471,8 +472,107 @@ static gboolean tour_tick(gpointer data)
         snapshot(t, "30-257-columns.png");
         const char *status = gtk_label_get_text(GTK_LABEL(app->status_label));
         check(t, "257 columns refused", app->sch_count == 256 && strstr(status, "more than 256") != NULL, status);
-        return tour_finish(t);
+        char *path = tour_file(t, "class.csv",
+            "id,name,grade\n101,Kenzy,95\n-2147483648,\"Kenzy, Amir\",+7\n0,كنزي,0\n2147483647,,100\n");
+        app_load_csv(app, path);
+        g_free(path);
+        path = g_build_filename(t->dir, "class.btbl", NULL);
+        gtk_entry_set_text(GTK_ENTRY(app->conv_entry), path);
+        g_free(path);
+        app_show_page(app, PAGE_CONVERT);
+        gtk_button_clicked(GTK_BUTTON(s->explain));
+        break;
     }
+    case 31:
+        snapshot(t, "31-source.png");
+        check(t, "preview before saving", s->step == SOURCE && !app->conv_done && !s->saved, NULL);
+        gtk_button_clicked(GTK_BUTTON(s->next));
+        gtk_spin_button_set_value(GTK_SPIN_BUTTON(s->record), 2);
+        break;
+    case 32:
+        snapshot(t, "32-parsing.png");
+        check(t, "quoted comma retained", s->step == PARSE && app->csv.rows[2].count == 3 &&
+              !strcmp(app->csv.rows[2].fields[1], "Kenzy, Amir"), NULL);
+        gtk_button_clicked(GTK_BUTTON(s->prev));
+        check(t, "previous step", s->step == SOURCE, NULL);
+        gtk_button_clicked(GTK_BUTTON(s->jump[CHECK_TYPES]));
+        gtk_spin_button_set_value(GTK_SPIN_BUTTON(s->record), 1);
+        break;
+    case 33:
+        snapshot(t, "33-schema.png");
+        gtk_button_clicked(GTK_BUTTON(s->next));
+        break;
+    case 34:
+        snapshot(t, "34-integer.png");
+        gtk_button_clicked(GTK_BUTTON(s->next));
+        check(t, "verified save from lesson", app->conv_done && s->step == ENCODE && s->saved, NULL);
+        if (!app->conv_done)
+            return tour_finish(t);
+        break;
+    case 35:
+        snapshot(t, "35-binary.png");
+        check(t, "101 shown from offset 29", s->offset == 29 && s->length == 4 && s->bits &&
+              strstr(gtk_label_get_text(GTK_LABEL(s->bits)), "01100101"), NULL);
+        gtk_combo_box_set_active(GTK_COMBO_BOX(s->field), 1);
+        break;
+    case 36:
+        snapshot(t, "36-string.png");
+        check(t, "string prefix and bytes", s->offset == 33 && s->length == 7 &&
+              !memcmp(s->saved + s->offset, "\005\000Kenzy", 7), NULL);
+        gtk_button_clicked(GTK_BUTTON(s->cells[2]));
+        check(t, "click byte K", s->bits && strstr(gtk_label_get_text(GTK_LABEL(s->bits)), "01001011"), NULL);
+        gtk_spin_button_set_value(GTK_SPIN_BUTTON(s->record), 3);
+        check(t, "Arabic bytes", s->length == 10 && s->saved[s->offset] == 8, NULL);
+        gtk_combo_box_set_active(GTK_COMBO_BOX(s->field), 0);
+        gtk_spin_button_set_value(GTK_SPIN_BUTTON(s->record), 2);
+        check(t, "INT32_MIN sign byte", s->length == 4 && s->saved[s->offset + 3] == 128, NULL);
+        gtk_combo_box_set_active(GTK_COMBO_BOX(s->field), 1);
+        gtk_spin_button_set_value(GTK_SPIN_BUTTON(s->record), 4);
+        check(t, "last record empty string", s->length == 2 && s->offset + 6 == app->conv_bin_size, NULL);
+        gtk_button_clicked(GTK_BUTTON(s->next));
+        break;
+    case 37:
+        snapshot(t, "37-layout.png");
+        gtk_button_clicked(GTK_BUTTON(s->next));
+        break;
+    case 38:
+        snapshot(t, "38-save.png");
+        gtk_button_clicked(GTK_BUTTON(s->next));
+        break;
+    case 39: {
+        snapshot(t, "39-verify.png");
+        uint8_t *saved = s->saved;
+        gtk_button_clicked(GTK_BUTTON(s->restart));
+        gtk_button_clicked(GTK_BUTTON(s->jump[ENCODE]));
+        check(t, "restart reuses snapshot", s->step == ENCODE && s->saved == saved, NULL);
+        gtk_button_clicked(GTK_BUTTON(s->jump[VERIFY]));
+        gtk_button_clicked(GTK_BUTTON(s->next));
+        gtk_button_clicked(GTK_BUTTON(s->explain));
+        check(t, "repeat without writing", s->step == SOURCE && s->saved == saved, NULL);
+        gtk_combo_box_set_active(GTK_COMBO_BOX(app->sch_combo[1]), 0);
+        check(t, "edit clears lesson", !s->saved && !app->conv_done, NULL);
+        gtk_button_clicked(GTK_BUTTON(s->explain));
+        gtk_button_clicked(GTK_BUTTON(s->jump[CHECK_TYPES]));
+        break;
+    }
+    case 40:
+        snapshot(t, "40-invalid.png");
+        check(t, "invalid stops before typing", !app->table_ready && !gtk_widget_get_sensitive(s->next), NULL);
+        app_load_csv(app, t->csv);
+        check(t, "new input closes lesson", !s->saved &&
+              !strcmp(gtk_stack_get_visible_child_name(GTK_STACK(s->stack)), "normal"), NULL);
+        gtk_entry_set_text(GTK_ENTRY(app->conv_entry), t->csv);
+        gtk_button_clicked(GTK_BUTTON(s->explain));
+        gtk_button_clicked(GTK_BUTTON(s->jump[TYPED]));
+        gtk_button_clicked(GTK_BUTTON(s->next));
+        check(t, "lesson refuses same file", !s->saved && !app->conv_done &&
+              strstr(banner_text(app), "must not be"), NULL);
+        gtk_button_clicked(GTK_BUTTON(app->demo_btn[1]));
+        gtk_button_clicked(GTK_BUTTON(s->explain));
+        gtk_spin_button_set_value(GTK_SPIN_BUTTON(s->record), 10000);
+        check(t, "sales last record", app->table.row_count == 10000 &&
+              gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(s->record)) == 10000, NULL);
+        return tour_finish(t);
     }
     return G_SOURCE_CONTINUE;
 }
