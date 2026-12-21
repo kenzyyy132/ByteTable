@@ -13,6 +13,15 @@ static int field_is(const CsvTable *t, size_t r, size_t c, const char *expected)
 
 void test_csv(void)
 {
+    const char input[] = "\xEF\xBB\xBFh\r\n\n\"a,\r\nb\"\"c\"\r\nx,";
+    CsvTable spans;
+    BtError problem;
+    CHECK(csv_parse(input, sizeof input - 1, &spans, &problem) == 0);
+    CHECK(spans.row_count == 3 && spans.rows[0].start == 3 && spans.rows[0].end == 4);
+    CHECK(spans.row_count == 3 && spans.rows[1].start == 7 && spans.rows[1].end == 17);
+    CHECK(spans.row_count == 3 && spans.rows[2].end == sizeof input - 1);
+    csv_free(&spans);
+
     CsvTable t;
     BtError err;
 

@@ -26,6 +26,8 @@ BtIntResult bt_parse_int32(const char *text, int32_t *out)
      * so the 64-bit value itself can never overflow. */
     int64_t value = 0;
     for (; *p != '\0'; p++) {
+        /* Digits are consecutive. Shift one decimal place and add the
+         * digit. The wider accumulator holds the extra digit until the check. */
         value = value * 10 + (*p - '0');
         if (value > 2147483648LL) /* |INT32_MIN| */
             return BT_INT_OVERFLOW;
@@ -142,9 +144,11 @@ int bt_validate_csv(const CsvTable *csv, const BtSchema *schema,
             if (col->type == BT_TYPE_INT32) {
                 BtIntResult res = bt_parse_int32(text, &v->i32);
                 if (res != BT_INT_OK) {
-                    const char *why = res == BT_INT_EMPTY ? "is empty (int32 required)"
-                                    : res == BT_INT_OVERFLOW ? "is outside the int32 range"
-                                    : "is not a valid int32";
+                    const char *why = "is not a valid int32";
+                    if (res == BT_INT_EMPTY)
+                        why = "is empty (int32 required)";
+                    else if (res == BT_INT_OVERFLOW)
+                        why = "is outside the int32 range";
                     snprintf(msg, sizeof msg, "line %zu, column '%s': value \"%.*s%s\" %s",
                              row->line, col->name, quote_len(text, 40), text, more(text, 40), why);
                     add_error(errors, BT_ERR_VALIDATION, row->line, (long)c, msg);

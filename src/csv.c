@@ -18,6 +18,7 @@ static int field_append(FieldBuf *fb, char c)
 {
     if (fb->len + 1 >= fb->capacity) { /* keep room for the final '\0' */
         size_t new_cap = fb->capacity == 0 ? 64 : fb->capacity * 2;
+        /* On failure realloc leaves the old block for cleanup. */
         char *tmp = realloc(fb->data, new_cap);
         if (tmp == NULL)
             return -1; /* fb->data is still valid and will be freed by the caller */
@@ -109,7 +110,7 @@ int csv_parse(const char *data, size_t len, CsvTable *out, BtError *err)
     out->blank_lines = 0;
 
     FieldBuf fb = {NULL, 0, 0};
-    CsvRow row = {NULL, 0, 0, 1};
+    CsvRow row = {.line = 1};
     CsvState state = ST_FIELD_START;
     size_t line = 1;          /* current line number */
     size_t quote_line = 0;    /* line where the current quoted field started */
@@ -121,47 +122,20 @@ int csv_parse(const char *data, size_t len, CsvTable *out, BtError *err)
         (unsigned char)data[2] == 0xBF)
         i = 3;
 
-    /* The two actions used by several states. They are macros (not functions)
-     * because they jump to the shared clean-up code at "fail" / "nomem" at the
-     * end, so every error path frees fb, row and out in one place. They use the
-     * locals row, fb, out, err, total_cells and row_was_quoted. */
-#define END_FIELD()                                                                   \
-    do {                                                                              \
-        if (row.count >= BT_MAX_COLUMNS) {                                            \
-            bt_error_set(err, BT_ERR_LIMIT, row.line, -1,                             \
-                         "line %zu: more than %d fields", row.line, BT_MAX_COLUMNS);   \
-            goto fail;                                                                \
-        }                                                                             \
-        if (row_push_field(&row, &fb) < 0)                                            \
-            goto nomem;                                                               \
-        fb.len = 0;                                                                   \
-    } while (0)
+    row.start = i;
+    int row_was_quoted = 0;
+    for (; i <= len; i++) {
+        int eof = i == len;
+        if (eof && state == ST_QUOTED) {
+            bt_error_set(err, BT_ERR_CSV, quote_line, (long)row.count,
+                         "line %zu: quoted field is never closed", quote_line);
+            goto fail;
+        }
+        if (eof && state == ST_FIELD_START && row.count == 0)
+            break; /* no extra row after a final newline */
 
-#define END_ROW()                                                                     \
-    do {                                                                              \
-        /* A line with one empty unquoted field is a blank line: skip it. */          \
-        if (row.count == 1 && row.fields[0][0] == '\0' && !row_was_quoted) {          \
-            row_free(&row);                                                           \
-            out->blank_lines++;                                                       \
-        } else {                                                                      \
-            /* data rows count toward the cell limit, the header row does not */      \
-            if (out->row_count > 0 && (total_cells += row.count) > BT_MAX_CELLS) {    \
-                bt_error_set(err, BT_ERR_LIMIT, row.line, -1,                         \
-                             "line %zu: more than %zu data fields in total",          \
-                             row.line, BT_MAX_CELLS);                                 \
-                goto fail;                                                            \
-            }                                                                         \
-            if (table_push_row(out, &row) < 0)                                        \
-                goto nomem;                                                           \
-        }                                                                             \
-        row_was_quoted = 0;                                                           \
-    } while (0)
-
-    int row_was_quoted = 0; /* did this row contain any quoted field? */
-
-    for (; i < len; i++) {
-        char c = data[i];
-
+        size_t boundary = i;
+        char c = eof ? ',' : data[i]; /* finish the pending field at EOF */
         if (c == '\0') {
             bt_error_set(err, BT_ERR_CSV, line, -1, "line %zu: NUL byte in CSV (binary file?)", line);
             goto fail;
@@ -174,17 +148,50 @@ int csv_parse(const char *data, size_t len, CsvTable *out, BtError *err)
         if (c == '\r' && i + 1 < len && data[i + 1] == '\n')
             i++;
 
+        /* A comma inside quotes is data. The fourth state distinguishes
+         * a closing quote from the first half of an escaped quote. */
+        if (state != ST_QUOTED && (c == ',' || is_newline)) {
+            if (row.count >= BT_MAX_COLUMNS) {
+                bt_error_set(err, BT_ERR_LIMIT, row.line, -1,
+                             "line %zu: more than %d fields", row.line, BT_MAX_COLUMNS);
+                goto fail;
+            }
+            if (row_push_field(&row, &fb) < 0)
+                goto nomem;
+            fb.len = 0;
+            state = ST_FIELD_START;
+            if (!is_newline && !eof)
+                continue;
+
+            row.end = boundary;
+            if (row.count == 1 && row.fields[0][0] == '\0' && !row_was_quoted) {
+                row_free(&row);
+                out->blank_lines++;
+            } else {
+                if (out->row_count > 0)
+                    total_cells += row.count; /* exclude header */
+                if (total_cells > BT_MAX_CELLS) {
+                    bt_error_set(err, BT_ERR_LIMIT, row.line, -1,
+                                 "line %zu: more than %zu data fields in total", row.line, BT_MAX_CELLS);
+                    goto fail;
+                }
+                if (table_push_row(out, &row) < 0)
+                    goto nomem;
+            }
+            if (eof)
+                break;
+            row_was_quoted = 0;
+            row.start = i + 1;
+            row.line = ++line;
+            continue;
+        }
+
         switch (state) {
         case ST_FIELD_START:
             if (c == '"') {
                 state = ST_QUOTED;
                 quote_line = line;
                 row_was_quoted = 1;
-            } else if (c == ',') {
-                END_FIELD(); /* empty field */
-            } else if (is_newline) {
-                END_FIELD();
-                END_ROW();
             } else {
                 if (field_append(&fb, c) < 0)
                     goto nomem;
@@ -193,14 +200,7 @@ int csv_parse(const char *data, size_t len, CsvTable *out, BtError *err)
             break;
 
         case ST_UNQUOTED:
-            if (c == ',') {
-                END_FIELD();
-                state = ST_FIELD_START;
-            } else if (is_newline) {
-                END_FIELD();
-                END_ROW();
-                state = ST_FIELD_START;
-            } else if (c == '"') {
+            if (c == '"') {
                 bt_error_set(err, BT_ERR_CSV, line, (long)row.count,
                              "line %zu, field %zu: quote inside an unquoted field",
                              line, row.count + 1);
@@ -227,13 +227,6 @@ int csv_parse(const char *data, size_t len, CsvTable *out, BtError *err)
                 if (field_append(&fb, '"') < 0)
                     goto nomem;
                 state = ST_QUOTED;
-            } else if (c == ',') {
-                END_FIELD();
-                state = ST_FIELD_START;
-            } else if (is_newline) {
-                END_FIELD();
-                END_ROW();
-                state = ST_FIELD_START;
             } else {
                 bt_error_set(err, BT_ERR_CSV, line, (long)row.count,
                              "line %zu, field %zu: unexpected character after closing quote",
@@ -243,27 +236,9 @@ int csv_parse(const char *data, size_t len, CsvTable *out, BtError *err)
             break;
         }
 
-        if (is_newline) {
-            line++;
-            if (state == ST_FIELD_START)
-                row.line = line; /* the next record starts on the new line */
-        }
+        if (is_newline)
+            line++; /* embedded newline in a quoted value */
     }
-
-    /* End of input. */
-    if (state == ST_QUOTED) {
-        bt_error_set(err, BT_ERR_CSV, quote_line, (long)row.count,
-                     "line %zu: quoted field is never closed", quote_line);
-        goto fail;
-    }
-    if (state != ST_FIELD_START || row.count > 0) {
-        /* last record without a final newline (or ending with ',') */
-        END_FIELD();
-        END_ROW();
-    }
-
-#undef END_FIELD
-#undef END_ROW
 
     free(fb.data);
     return 0;

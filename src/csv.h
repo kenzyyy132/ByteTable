@@ -14,6 +14,7 @@ typedef struct {
     char **fields;
     size_t count;
     size_t capacity;
+    size_t start, end; /* original byte range [start,end), excluding record separator */
     size_t line;      /* line number where the record starts (1-based) */
 } CsvRow;
 
