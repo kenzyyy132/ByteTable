@@ -31,15 +31,19 @@ static int add_size(size_t *total, size_t n)
     return 0;
 }
 
+/* A length prefix lets the reader skip a string without scanning for a delimiter. */
+size_t btbl_field_size(const BtTable *t, size_t row, size_t col)
+{
+    if (t->schema.columns[col].type == BT_TYPE_INT32)
+        return 4;
+    return 2 + bt_table_cell_const(t, row, col)->str_len;
+}
+
 size_t btbl_row_size(const BtTable *t, size_t row)
 {
     size_t size = 0;
-    for (size_t c = 0; c < t->schema.column_count; c++) {
-        if (t->schema.columns[c].type == BT_TYPE_INT32)
-            size += 4;
-        else
-            size += 2 + bt_table_cell_const(t, row, c)->str_len;
-    }
+    for (size_t c = 0; c < t->schema.column_count; c++)
+        size += btbl_field_size(t, row, c);
     return size;
 }
 
@@ -90,6 +94,7 @@ int btbl_encode(const BtTable *t, uint8_t **out_data, size_t *out_len, BtError *
         return -1;
     }
 
+    /* Structs contain padding and process-local pointers. Store only the v1 fields. */
     /* Pass 2: fill the buffer. p always points at the next free byte. */
     uint8_t *p = buf;
 

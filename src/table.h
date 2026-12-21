@@ -38,4 +38,7 @@ const BtValue *bt_table_cell_const(const BtTable *t, size_t row, size_t col);
 /* Free all strings and the value array. Safe to call twice / on a zeroed table. */
 void bt_table_free(BtTable *t);
 
+/* Compare complete, valid tables, including names, types and every value. */
+int bt_table_equal(const BtTable *a, const BtTable *b);
+
 #endif /* TABLE_H */

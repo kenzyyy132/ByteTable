@@ -40,6 +40,9 @@ int btbl_decode(const uint8_t *data, size_t len, BtTable *out,
 /* Read a file and decode it. layout may be NULL. */
 int btbl_load(const char *path, BtTable *out, BtFileLayout *layout, BtError *err);
 
+/* Valid indices only. A field includes its length prefix, if present. */
+size_t btbl_field_size(const BtTable *t, size_t row, size_t col);
+
 /* Size in bytes of one row in the file (used by the hex viewer). */
 size_t btbl_row_size(const BtTable *t, size_t row);
 

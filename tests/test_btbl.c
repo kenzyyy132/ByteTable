@@ -40,6 +40,30 @@ void test_btbl(void)
     uint8_t *data;
     size_t len;
 
+    /* The same dimensions can hide a wrong value or a different schema. */
+    CHECK(make_table("n,s\n-2147483648,ك\n2147483647,\n-1,x\n0,y\n",
+                     "n:int32,s:string", &t) == 0);
+    CHECK(btbl_encode(&t, &data, &len, &err) == 0);
+    const uint8_t records[] = {
+        0,0,0,128, 2,0,0xd9,0x83, 255,255,255,127, 0,0,
+        255,255,255,255, 1,0,'x', 0,0,0,0, 1,0,'y'
+    };
+    CHECK(len == 18 + sizeof records && !memcmp(data + 18, records, sizeof records));
+    CHECK(btbl_field_size(&t, 0, 1) == 4 && btbl_field_size(&t, 1, 1) == 2);
+    CHECK(btbl_decode(data, len, &back, NULL, &err) == 0);
+    CHECK(bt_table_equal(&t, &back));
+    bt_table_cell(&back, 2, 0)->i32 = 1;
+    CHECK(!bt_table_equal(&t, &back));
+    bt_table_cell(&back, 2, 0)->i32 = -1;
+    bt_table_cell(&back, 2, 1)->str[0] = 'z';
+    CHECK(!bt_table_equal(&t, &back));
+    bt_table_cell(&back, 2, 1)->str[0] = 'x';
+    back.schema.columns[0].name[0] = 'm';
+    CHECK(!bt_table_equal(&t, &back));
+    free(data);
+    bt_table_free(&back);
+    bt_table_free(&t);
+
     /* T-BIN-01 known-byte fixture */
     CHECK(make_table("id,name,grade\n101,Ahmed,90\n102,Mona,85\n",
                      "id:int32,name:string,grade:int32", &t) == 0);
