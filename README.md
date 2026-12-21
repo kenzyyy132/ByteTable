@@ -49,6 +49,29 @@ make clean
 Without `--schema`, `convert` and `validate` use the suggested schema.
 Exit codes: `0` ok, `1` data error (CSV / validation / corrupted file), `2` usage, `3` I/O error.
 
+## Conversion Studio
+
+On **Convert**, choose your destination first. **Convert normally** writes and verifies
+the file. **Explain step by step** lets you select a record and field, explore CSV
+syntax and validation, and inspect typed values. With a fresh input, **Save & continue**
+writes once before the encoding lesson. With a verified result, all eight steps replay
+from memory. You can restart or navigate without another write. **Ctrl+Enter** remains
+the explicit conversion shortcut.
+
+![Conversion walkthrough showing 101 at offset 29](docs/screenshots/studio.png)
+
+Select a byte to see its bits. For long fields, use **Jump to byte**. File layout links
+open the existing Hex view, which shows the first 16 KiB. The walkthrough displays
+bounded text previews and uses the actual bytes read back from disk. Saving a file
+does not encrypt or compress it. Verification checks every name, type and value.
+
+### Study materials
+
+[Code review](docs/CODE_REVIEW.md) · [English and Egyptian Arabic notes](docs/CODE_EXPLANATION.md) ·
+[44-byte dry run](docs/CONVERSION_DRY_RUN.md) · [Viva questions](docs/VIVA_QUESTIONS.md)
+
+[Kenzy](docs/STUDY_KENZY.md) · [Mohammad](docs/STUDY_MOHAMMAD.md) · [Tasbih](docs/STUDY_TASBIH.md)
+
 ## GUI
 Run `make run-gui`, open **Demo** in the title bar and choose the student CSV.
 Use the top navigation or `Ctrl+1` through `Ctrl+5` to switch pages.
@@ -116,7 +139,7 @@ the whole workflow are in [demo/README.md](demo/README.md).
 ```
 src/     engine: bt_error, io_util (POSIX I/O), schema, csv, table, validate, btbl_writer, btbl_reader
 cli/     command-line tool
-gui/     GTK 3 app: main.c, ui.c, visuals.c, page_csv.c, page_binary.c, demo.c, tour.c
+gui/     GTK 3 app: main.c, ui.c, visuals.c, page_csv.c, studio.c, page_binary.c, demo.c, tour.c
 tests/   CHECK()-based unit tests, integration.sh, gui_tour.sh, fixtures/ (byte-exact CSV files)
 demo/    demo datasets for the presentation (see demo/README.md)
 docs/    design, progress, tests, decisions
