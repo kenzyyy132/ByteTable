@@ -155,6 +155,21 @@ static gboolean tour_finish(Tour *t)
 }
 
 /* One step per timer tick; the pause lets GTK draw the page before the snapshot. */
+/* Find the actual Studio button without exporting a test-only widget pointer. */
+static GtkWidget *find_button(GtkWidget *widget, const char *label)
+{
+    if (GTK_IS_BUTTON(widget) && !g_strcmp0(gtk_button_get_label(GTK_BUTTON(widget)), label))
+        return widget;
+    if (!GTK_IS_CONTAINER(widget))
+        return NULL;
+    GList *children = gtk_container_get_children(GTK_CONTAINER(widget));
+    GtkWidget *result = NULL;
+    for (GList *child = children; child && !result; child = child->next)
+        result = find_button(child->data, label);
+    g_list_free(children);
+    return result;
+}
+
 static gboolean tour_tick(gpointer data)
 {
     Tour *t = data;
@@ -572,6 +587,38 @@ static gboolean tour_tick(gpointer data)
         gtk_spin_button_set_value(GTK_SPIN_BUTTON(s->record), 10000);
         check(t, "sales last record", app->table.row_count == 10000 &&
               gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(s->record)) == 10000, NULL);
+        /* Follow the second student's name from the on-disk demo into Hex. */
+        gtk_button_clicked(GTK_BUTTON(app->demo_btn[0]));
+        app_show_page(app, PAGE_CONVERT);
+        out = g_build_filename(t->dir, "students-replay.btbl", NULL);
+        gtk_entry_set_text(GTK_ENTRY(app->conv_entry), out);
+        g_free(out);
+        gtk_button_clicked(GTK_BUTTON(app->btn_convert));
+        check(t, "student demo verified", app->conv_done && app->table.row_count == 12, NULL);
+        if (!app->conv_done || app->table.row_count < 2 || app->sch_count < 2)
+            return tour_finish(t);
+        gtk_button_clicked(GTK_BUTTON(s->explain));
+        gtk_spin_button_set_value(GTK_SPIN_BUTTON(s->record), 2);
+        gtk_combo_box_set_active(GTK_COMBO_BOX(s->field), 1);
+        gtk_button_clicked(GTK_BUTTON(s->jump[ENCODE]));
+        break;
+    case 41: {
+        snapshot(t, "41-student-field.png");
+        const char *name = app->csv.rows[2].fields[1];
+        size_t n = strlen(name);
+        check(t, "CSV name matches disk payload", s->length == n + 2 &&
+              s->offset + s->length <= app->conv_bin_size &&
+              !memcmp(s->saved + s->offset + 2, name, n), name);
+        GtkWidget *inspect = find_button(s->body, "Inspect field in Hex");
+        if (inspect)
+            gtk_button_clicked(GTK_BUTTON(inspect));
+        check(t, "Hex selects field prefix", inspect && !g_strcmp0(visible_page(app), "hex") &&
+              app->bin_ok && app->hex_sel == s->offset &&
+              app->hex_sel == hex_record_offset(app, 1) + 4, NULL);
+        break;
+    }
+    case 42:
+        snapshot(t, "42-student-hex.png");
         return tour_finish(t);
     }
     return G_SOURCE_CONTINUE;
