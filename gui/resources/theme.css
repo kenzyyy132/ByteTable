@@ -538,6 +538,8 @@ label.status-seg.bad { color: @bt_err; }
 .issue { color: @bt_err; }
 .save-step { background-color: alpha(@bt_lavender,0.09); padding: 9px; border-radius: 10px; }
 .bytetable button.lesson-step { background-color: transparent; padding: 8px 14px; border-radius: 12px; }
+.bytetable button.lesson-step label { color: @bt_text; }
+.bytetable button.lesson-step:disabled label { color: @bt_muted; }
 .bytetable button.lesson-step:hover { background-color: @bt_raised; }
 .bytetable button.lesson-step.current { background-image: linear-gradient(110deg,@bt_mint,@bt_accent); }
 .bytetable button.lesson-step.current label { color: @bt_ink; font-weight: 600; }

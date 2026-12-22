@@ -22,7 +22,7 @@ Verification status is recorded in [docs/PROGRESS.md](docs/PROGRESS.md) and [doc
 ## Prerequisites
 Linux or WSL2 (Ubuntu 24.04) with:
 ```bash
-sudo apt install -y build-essential pkg-config libgtk-3-dev   # gdb valgrind optional
+sudo apt install -y build-essential pkg-config libgtk-3-dev librsvg2-common   # gdb valgrind optional
 ```
 Windows setup: [docs/SETUP.md](docs/SETUP.md).
 
