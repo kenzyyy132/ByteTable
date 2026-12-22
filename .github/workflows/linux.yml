@@ -9,13 +9,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Install GTK and virtual display
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev xvfb xauth valgrind
+          sudo apt-get install -y libgtk-3-dev xvfb xauth valgrind at-spi2-core dbus-daemon
       - name: Build C17 engine, CLI and GTK 3 application
         run: make -j2
       - name: Unit and CLI tests
@@ -26,11 +26,11 @@ jobs:
         run: valgrind --leak-check=full --error-exitcode=1 ./build/run_tests
       - name: GTK walkthrough and binary compatibility
         run: |
-          xvfb-run -a -s "-screen 0 1600x1000x24" bash tests/gui_tour.sh /tmp/studio 1280x800
+          dbus-run-session -- xvfb-run -a -s "-screen 0 1600x1000x24" bash tests/gui_tour.sh /tmp/studio 1280x800
           cmp demo/students.btbl /tmp/studio/students-replay.btbl
       - name: Keep walkthrough captures
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: gtk-walkthrough
           path: |

@@ -31,5 +31,5 @@ fails=$(grep -c '^\[check\].* FAIL ' "$out.log")
 echo "exit=$code steps=$(grep -c '^\[tour\] [0-9]' "$out.log") checks=$(grep -c '^\[check\]' "$out.log") failed=$fails gtk_warnings=$(grep -ci warning "$out.log")"
 grep -E '^\[(tour|check)\]' "$out.log"
 [ "$fails" -eq 0 ] || exit 1
-[ "$(grep -ci warning "$out.log")" -eq 0 ] || { echo "GTK printed warnings"; exit 1; }
+[ "$(grep -ci warning "$out.log")" -eq 0 ] || { grep -i warning "$out.log"; exit 1; }
 exit $code
